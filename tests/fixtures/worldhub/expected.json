@@ -1,0 +1,18 @@
+{
+  "appType": "sticker-album.collection",
+  "contractId": "ad1b6a8d-56d7-445d-a9e0-0c3aadc06fae",
+  "contractVersion": 1,
+  "libraryId": "16f0deef-5036-4f95-a54c-27cd570c3afe",
+  "productionId": "e08244dc-3218-42f0-86f1-3d3c1ac3cb34",
+  "publicationV1": "3b55c7a1-da19-4c5f-961a-0f76b5846080",
+  "publicationV2": "2d796c04-57b2-47a4-a595-d633644ddb4a",
+  "worldId": "74005df7-1385-42c7-b7f9-c9e089ac75d0",
+  "characterIds": [
+    "e6a2ce5a-bdb8-4e2f-a1f0-dff9ff2c316b",
+    "e7351cff-396d-4832-80a1-2b95d96184aa"
+  ],
+  "renamedCharacterId": "e6a2ce5a-bdb8-4e2f-a1f0-dff9ff2c316b",
+  "retiredCharacterIds": [
+    "e7351cff-396d-4832-80a1-2b95d96184aa"
+  ]
+}
