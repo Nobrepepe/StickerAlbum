@@ -1,18 +1,18 @@
 {
   "appType": "sticker-album.collection",
-  "contractId": "ad1b6a8d-56d7-445d-a9e0-0c3aadc06fae",
+  "contractId": "72681267-2fd7-44ff-8f78-9a09ebfefcb6",
   "contractVersion": 1,
-  "libraryId": "16f0deef-5036-4f95-a54c-27cd570c3afe",
-  "productionId": "e08244dc-3218-42f0-86f1-3d3c1ac3cb34",
-  "publicationV1": "3b55c7a1-da19-4c5f-961a-0f76b5846080",
-  "publicationV2": "2d796c04-57b2-47a4-a595-d633644ddb4a",
-  "worldId": "74005df7-1385-42c7-b7f9-c9e089ac75d0",
+  "libraryId": "47f52751-7291-4f2a-b5c1-ecf7a1a366d6",
+  "productionId": "32d5930a-9e16-4848-87c5-5202faeac583",
+  "publicationV1": "6bfa3420-58ac-440f-84e4-4bd463d75a94",
+  "publicationV2": "b5f7ba1e-8ce7-414e-92f3-02ca854e80fd",
+  "worldId": "b85e29cc-4348-405a-ba89-7bd8c05c2429",
   "characterIds": [
-    "e6a2ce5a-bdb8-4e2f-a1f0-dff9ff2c316b",
-    "e7351cff-396d-4832-80a1-2b95d96184aa"
+    "61b619bb-e4a7-4298-8144-c8554c7f7ce8",
+    "10ee063b-4d28-432d-8367-c1ab4ee44504"
   ],
-  "renamedCharacterId": "e6a2ce5a-bdb8-4e2f-a1f0-dff9ff2c316b",
+  "renamedCharacterId": "61b619bb-e4a7-4298-8144-c8554c7f7ce8",
   "retiredCharacterIds": [
-    "e7351cff-396d-4832-80a1-2b95d96184aa"
+    "10ee063b-4d28-432d-8367-c1ab4ee44504"
   ]
 }
