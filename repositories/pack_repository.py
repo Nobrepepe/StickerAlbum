@@ -11,9 +11,12 @@ class PackRepository:
 
     @classmethod
     def from_file(cls, path: Path) -> "PackRepository":
-        raw = load_json_file(path)
+        return cls.from_raw(load_json_file(path), path.name)
+
+    @classmethod
+    def from_raw(cls, raw, source: str = "packs") -> "PackRepository":
         if not isinstance(raw, dict):
-            raise CatalogError(f"{path.name}: expected an object keyed by pack ID")
+            raise CatalogError(f"{source}: expected an object keyed by pack ID")
         packs = []
         for pack_id, r in raw.items():
             try:
@@ -54,7 +57,7 @@ class PackRepository:
                     image=r.get("image"),
                 ))
             except (KeyError, TypeError, ValueError, AttributeError) as exc:
-                raise CatalogError(f"{path.name}: pack {pack_id!r} is malformed: {exc}") from exc
+                raise CatalogError(f"{source}: pack {pack_id!r} is malformed: {exc}") from exc
         return cls(packs)
 
     def list_all(self) -> list[Pack]:

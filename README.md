@@ -60,9 +60,13 @@ packageable for other platforms later).
 ## Settings, backups, and resets
 
 The **Settings** screen exports/imports/resets playthrough progress and holds
-the optional Creator screen toggle (off by default). The **Creator** screen has matching backup/restore/reset actions for
-the catalog itself (collections, characters, stickers, drafts — progress and
-packs are untouched). Both resets ask for confirmation.
+the optional Creator screen toggle (off by default). The **Creator** screen has
+matching backup/restore/reset actions for the catalog itself. Catalog backups
+are self-contained: collections, characters, stickers, packs, drafts, album
+covers, pack/sticker/character artwork, sticker masks, and referenced authored
+media are embedded in the JSON export and restored into `assets/`. Playthrough
+progress is separate. Both resets ask for confirmation; catalog reset still
+leaves packs and asset files untouched.
 
 ## Adding a collection
 
@@ -75,7 +79,14 @@ collections stay as drafts, visible only in the Creator; once every character
 has a name and 10 named stickers, the Publish button moves it into the
 catalog.
 
-Packs are still added by hand in `data/packs.json`. Legacy distributions use
+After publishing, open a collection's **Hot-edit** screen and switch to
+**Packs** to create its packs, import 16:9 pack art, set the price and foil
+chance, and choose how many stickers of each rarity it contains. The Creator
+only shows packs whose pools and explicit sticker references all belong to
+that collection.
+
+Cross-collection packs stay outside the Creator and are added by hand in
+`data/packs.json`. Legacy distributions use
 `pool` (a collection or character ID), `value`, and `quantity`. Custom
 distributions use weighted `pools`, `rarity_weights`, and `quantity`; optional
 `include` and `exclude` sticker-ID lists provide exact control. See the
@@ -112,3 +123,31 @@ Creator enabled, via icons on the collection card):
 Hand-editing the catalog files also still works — follow the existing shape,
 and never rename published sticker `id`s like `HGT_042` (saved user state
 references them).
+
+## World Hub content
+
+Sticker Album can consume [World Hub](../WorldHub) publications (Package
+Protocol 1, Application Contract 1) — one production per collection, several
+installable side by side. The authoritative contract lives at
+`worldhub/application-contract.json`.
+
+- **Install** — Settings → World Hub content → *Install publication ZIP…* or
+  *Install from production folder…* (the folder containing `current.json`;
+  use *Check for updates* after republishing). Packages are fully validated
+  in staging before anything changes; a rejected package changes nothing.
+- **Identity** — a sticker's stable id is `hub:<characterUuid>:<slot>`, so
+  renames, art updates, and reordering characters never change ownership.
+  Slot rarity keeps the album's fixed 3/3/2/1/1 pattern.
+- **Retirement** — owned stickers whose characters leave an update keep their
+  last retained definition and media, marked retired; unowned ones simply
+  leave the catalog. Rollback restores the prior publication's presentation.
+- **Legacy Creator** — Creator data is never touched. In Hub mode the Creator
+  screen leaves the navigation; removing all installed publications returns
+  the app to the legacy catalog. A one-time explicit mapping
+  (`worldhub.consumer_service.apply_legacy_sticker_mapping`) migrates
+  ownership from legacy sticker ids to Hub ids, with a state backup first —
+  ambiguous mappings are never guessed.
+- **App-owned forever** — inventory, placements, savings, vice points, and
+  settings live in `app_data/` and survive installs, updates, failed imports,
+  and rollback. Progress backups additionally record publication provenance
+  through `app_data/worldhub-content/<productionId>/receipts/`.

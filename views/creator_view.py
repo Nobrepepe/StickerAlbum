@@ -20,7 +20,7 @@ from components.theme import (
 )
 from models.catalog import Sticker
 from models.draft import SLOTS_PER_CHARACTER, DraftCollection
-from models.rarity import RARITY_LABELS, RARITY_PAPER, slot_rarity
+from models.rarity import RARITIES, RARITY_LABELS, RARITY_PAPER, slot_rarity
 from repositories.errors import AppError
 from services.creator_service import character_id, sticker_id, sticker_number
 from views.errors_ui import show_error, show_info
@@ -91,7 +91,7 @@ def build_creator(page: ft.Page, ctx, nav,
     images, sounds, flavor) — progress is kept, structure is fixed."""
     creator = ctx.creator
     root = ft.Container(expand=True)
-    state: dict = {"draft": None, "char": 1, "live": False}
+    state: dict = {"draft": None, "char": 1, "live": False, "section": "stickers"}
     pending: dict = {}
 
     def persist_draft() -> bool:
@@ -117,7 +117,10 @@ def build_creator(page: ft.Page, ctx, nav,
             show_error(page, "Image import is only available in the desktop app.")
             return
         try:
-            if pending["kind"] == "sound":
+            if pending["kind"] == "pack":
+                rel = creator.attach_pack_image(
+                    state["draft"].id, pending["pack_id"], path)
+            elif pending["kind"] == "sound":
                 rel = creator.attach_sound(
                     state["draft"], path,
                     pending["char_index"], pending["position"],
@@ -147,9 +150,10 @@ def build_creator(page: ft.Page, ctx, nav,
     page.overlay.append(picker)
 
     def pick_image(kind: str, char_index: int | None = None,
-                   position: int | None = None, after=None):
+                   position: int | None = None, after=None, pack_id: str | None = None):
         pending.clear()
-        pending.update(kind=kind, char_index=char_index, position=position, after=after)
+        pending.update(kind=kind, char_index=char_index, position=position,
+                       after=after, pack_id=pack_id)
         if kind == "sound":
             picker.pick_files(
                 dialog_title="Choose a sound",
@@ -171,9 +175,8 @@ def build_creator(page: ft.Page, ctx, nav,
             title=ft.Text(f"Publish {draft.name}?"),
             content=ft.Text(
                 f"'{draft.name}' ({draft.id}) will appear in Collections and its "
-                "100 stickers become collectible. Add "
-                "packs for it in data/packs.json to make them obtainable. "
-                "Publishing can't be undone from the app.",
+                "100 stickers become collectible. After publishing, open its "
+                "Creator hot-edit screen to add packs and make them obtainable.",
                 size=14,
             ),
         )
@@ -361,7 +364,8 @@ def build_creator(page: ft.Page, ctx, nav,
             title=ft.Text("Restore catalog from backup?"),
             content=ft.Text(
                 "This replaces ALL current collections, characters, stickers, "
-                "and drafts with the backup's contents.", size=14,
+                "packs, drafts, and restores their embedded artwork and media "
+                "with the backup's contents.", size=14,
             ),
         )
 
@@ -461,8 +465,8 @@ def build_creator(page: ft.Page, ctx, nav,
                     ft.Text("CATALOG DATA", size=14, font_family=DISPLAY_FONT,
                             weight=ft.FontWeight.W_700, color=INK),
                     ft.Text(
-                        "The authored collections, characters, and stickers "
-                        "(not your playthrough progress).",
+                        "Collections, characters, stickers, packs, drafts, and "
+                        "their artwork/masks (not your playthrough progress).",
                         size=12, font_family=META_FONT, color=INK_SOFT,
                     ),
                     ft.Row([
@@ -568,7 +572,140 @@ def build_creator(page: ft.Page, ctx, nav,
     def open_editor(draft: DraftCollection, char_index: int = 1):
         state["draft"] = draft
         state["char"] = char_index
+        state["section"] = "stickers"
         render()
+
+    # ---- collection pack editor -------------------------------------------
+
+    def pack_dialog(draft: DraftCollection, pack=None):
+        is_new = pack is None
+        counts = {rarity: 0 for rarity in RARITIES}
+        if pack:
+            for dist in pack.distribution:
+                if dist.pool == draft.id and dist.value in counts:
+                    counts[dist.value] += dist.quantity
+        id_field = ft.TextField(label="Pack ID", value="" if is_new else pack.id,
+                                disabled=not is_new, capitalization=ft.TextCapitalization.CHARACTERS)
+        name_field = ft.TextField(label="Pack name", value="" if is_new else pack.name)
+        desc_field = ft.TextField(label="Description", multiline=True, min_lines=2,
+                                  value="" if is_new else pack.description)
+        price_field = ft.TextField(label="Price (cents)", value="0" if is_new else str(pack.price),
+                                   keyboard_type=ft.KeyboardType.NUMBER, width=150)
+        foil_field = ft.TextField(label="Foil chance (0–1)",
+                                  value="0" if is_new else str(pack.foil_rate), width=170)
+        quantity_fields = {
+            rarity: ft.TextField(
+                label=RARITY_LABELS[rarity], value=str(counts[rarity]), width=112,
+                keyboard_type=ft.KeyboardType.NUMBER,
+            ) for rarity in RARITIES
+        }
+        error_text = ft.Text("", color="#e57373", size=12, visible=False)
+        dialog = ft.AlertDialog(
+            modal=True, title=ft.Text("New pack" if is_new else f"Edit {pack.name}"),
+            content=ft.Column([
+                id_field, name_field, desc_field,
+                ft.Row([price_field, foil_field], spacing=12),
+                ft.Text("STICKERS PER PACK", size=11, font_family=DISPLAY_FONT,
+                        weight=ft.FontWeight.W_700, color=INK_SOFT),
+                ft.Row(list(quantity_fields.values()), wrap=True, spacing=8, run_spacing=8),
+                ft.Text("All draws are limited to this collection. Cross-collection "
+                        "packs stay managed outside Creator.", size=11,
+                        font_family=META_FONT, color=INK_SOFT),
+                error_text,
+            ], tight=True, spacing=12, width=600),
+        )
+
+        def save_pack(e):
+            try:
+                saved = creator.save_collection_pack(
+                    draft.id, id_field.value, name_field.value, desc_field.value,
+                    price_field.value, foil_field.value,
+                    {rarity: field.value for rarity, field in quantity_fields.items()},
+                    image=None if is_new else pack.image,
+                )
+            except AppError as exc:
+                error_text.value = str(exc)
+                error_text.visible = True
+                page.update()
+                return
+            page.close(dialog)
+            nav.reload_catalog()
+            # reload_catalog replaces ctx, but this view intentionally keeps
+            # its CreatorService; the next save still targets the same files.
+            show_info(page, f"{saved.name} saved.")
+            render()
+
+        dialog.actions = [
+            outline_button("CANCEL", lambda e: page.close(dialog)),
+            ink_button("SAVE PACK", save_pack),
+        ]
+        page.open(dialog)
+
+    def delete_pack(draft: DraftCollection, pack):
+        dialog = ft.AlertDialog(
+            modal=True, title=ft.Text(f"Delete {pack.name}?"),
+            content=ft.Text("The pack will disappear from the Shop."),
+        )
+        def confirm(e):
+            creator.delete_collection_pack(draft.id, pack.id)
+            page.close(dialog)
+            nav.reload_catalog()
+            render()
+        dialog.actions = [
+            outline_button("CANCEL", lambda e: page.close(dialog)),
+            ink_button("DELETE PACK", confirm, icon=ft.Icons.DELETE_OUTLINE),
+        ]
+        page.open(dialog)
+
+    def pack_panel(draft: DraftCollection) -> ft.Control:
+        packs = creator.list_collection_packs(draft.id)
+        cards = []
+        for pack in packs:
+            art = resolve_image(pack.image)
+            cards.append(ft.Container(
+                width=300, bgcolor=CARD_BG, border=_BORDER, padding=12,
+                shadow=PAPER_SHADOW,
+                content=ft.Column([
+                    ft.Container(height=105, image=ft.DecorationImage(
+                        src=art, fit=ft.ImageFit.COVER) if art else None,
+                        bgcolor="#e5dacb", alignment=ft.alignment.center,
+                        content=None if art else ft.Icon(ft.Icons.INVENTORY_2_OUTLINED,
+                                                        color=INK_SOFT, size=36)),
+                    ft.Text(pack.name, size=17, font_family=DISPLAY_FONT,
+                            weight=ft.FontWeight.W_700, color=INK),
+                    ft.Text(f"{pack.id} · {pack.sticker_count} stickers · "
+                            f"{pack.price} cents · {pack.foil_rate:g} foil chance",
+                            size=11, font_family=META_FONT, color=INK_SOFT),
+                    ft.Row([
+                        outline_button("EDIT", lambda e, p=pack: pack_dialog(draft, p),
+                                       icon=ft.Icons.EDIT),
+                        outline_button("IMAGE…", lambda e, p=pack: pick_image(
+                            "pack", after=lambda rel: render(), pack_id=p.id),
+                                       icon=ft.Icons.IMAGE),
+                        tool_button("rm", lambda e, p=pack: delete_pack(draft, p),
+                                    "Delete pack"),
+                    ], spacing=7),
+                ], spacing=9),
+            ))
+        body = (ft.Row(cards, wrap=True, spacing=14, run_spacing=14)
+                if cards else empty_state(ft.Icons.INVENTORY_2_OUTLINED,
+                    "No packs for this collection",
+                    "Create a pack, import its image, and choose its rarity contents."))
+        return ft.Container(
+            bgcolor=CARD_BG, padding=16, shadow=PAPER_SHADOW, expand=True,
+            content=ft.Column([
+                ft.Row([
+                    ft.Column([
+                        ft.Text("COLLECTION PACKS", size=18, font_family=DISPLAY_FONT,
+                                weight=ft.FontWeight.W_800, color=INK),
+                        ft.Text("Only packs containing this collection are shown here.",
+                                size=12, font_family=META_FONT, color=INK_SOFT),
+                    ], spacing=3, expand=True),
+                    ink_button("NEW PACK", lambda e: pack_dialog(draft), icon=ft.Icons.ADD),
+                ]),
+                body,
+            ], spacing=16, scroll=ft.ScrollMode.AUTO),
+        )
 
     def render_editor():
         draft: DraftCollection = state["draft"]
@@ -764,6 +901,17 @@ def build_creator(page: ft.Page, ctx, nav,
             ft.Column([progress_text, publish_button], spacing=6,
                       horizontal_alignment=ft.CrossAxisAlignment.END, tight=True)
         )
+        packs_toggle = outline_button(
+            "STICKERS" if state["section"] == "packs" else "PACKS",
+            (lambda e: (state.__setitem__(
+                "section", "stickers" if state["section"] == "packs" else "packs"),
+                render())) if state["live"] else None,
+            icon=(ft.Icons.GRID_VIEW if state["section"] == "packs"
+                  else ft.Icons.INVENTORY_2_OUTLINED),
+            tooltip=("Publish the collection before creating packs"
+                     if not state["live"] else None),
+        )
+        packs_toggle.opacity = 1 if state["live"] else 0.45
         header = ft.Row([
             tool_button("←", back_to_list,
                         "Back to collections" if live else "Back to drafts"),
@@ -781,6 +929,7 @@ def build_creator(page: ft.Page, ctx, nav,
                     outline_button("COVER IMAGE…",
                                    lambda e: pick_image("cover"),
                                    icon=ft.Icons.IMAGE),
+                    packs_toggle,
                 ], spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER),
                 banner,
             ], spacing=2, tight=True, expand=True),
@@ -829,15 +978,20 @@ def build_creator(page: ft.Page, ctx, nav,
             ], scroll=ft.ScrollMode.AUTO, expand=True, spacing=14),
         ], spacing=14, expand=True)
 
-        root.content = ft.Column([
-            page_caption("live edit · changes publish immediately"),
-            header,
+        workspace = (
+            pack_panel(draft)
+            if state["section"] == "packs" else
             ft.Row([
                 ft.Container(width=230, bgcolor=CARD_BG, border_radius=0,
                              padding=8, shadow=PAPER_SHADOW, content=sidebar),
                 ft.Container(bgcolor=CARD_BG, padding=16, shadow=PAPER_SHADOW,
                              content=character_panel, expand=True),
-            ], spacing=16, expand=True, vertical_alignment=ft.CrossAxisAlignment.START),
+            ], spacing=16, expand=True, vertical_alignment=ft.CrossAxisAlignment.START)
+        )
+        root.content = ft.Column([
+            page_caption("live edit · changes publish immediately"),
+            header,
+            workspace,
         ], spacing=14, expand=True)
         refresh_sidebar()
 

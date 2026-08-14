@@ -34,6 +34,61 @@ def _complete(draft):
     return draft
 
 
+# ---- collection-owned packs ---------------------------------------------
+
+def test_creator_can_create_and_update_collection_pack(env):
+    service, _, data_dir, _ = env
+    (data_dir / "packs.json").write_text("{}")
+
+    pack = service.save_collection_pack(
+        "HGT", "hgt_basic", "Heights Pack", "Five stickers", 2500, 0.1,
+        {"common": 2, "uncommon": 2, "rare": 1},
+    )
+
+    assert pack.id == "HGT_BASIC"
+    assert pack.sticker_count == 5
+    assert service.list_collection_packs("HGT") == [pack]
+    raw = json.loads((data_dir / "packs.json").read_text())
+    assert raw["HGT_BASIC"]["distribution"] == [
+        {"pool": "HGT", "value": "common", "quantity": 2},
+        {"pool": "HGT", "value": "uncommon", "quantity": 2},
+        {"pool": "HGT", "value": "rare", "quantity": 1},
+    ]
+
+
+def test_cross_collection_pack_is_hidden_and_protected(env):
+    service, _, data_dir, _ = env
+    mixed = {
+        "collection_id": "HGT", "name": "Crossover", "price": 1000,
+        "distribution": [{"quantity": 2, "pools": ["HGT", "OTH"]}],
+    }
+    (data_dir / "packs.json").write_text(json.dumps({"MIXED": mixed}))
+
+    assert service.list_collection_packs("HGT") == []
+    with pytest.raises(CreatorError, match="cross-collection"):
+        service.save_collection_pack(
+            "HGT", "MIXED", "Replacement", "", 1, 0, {"common": 1}
+        )
+    with pytest.raises(CreatorError, match="No collection-owned"):
+        service.delete_collection_pack("HGT", "MIXED")
+    assert json.loads((data_dir / "packs.json").read_text())["MIXED"] == mixed
+
+
+def test_collection_pack_image_is_imported(env, tmp_path):
+    service, _, data_dir, assets_dir = env
+    (data_dir / "packs.json").write_text("{}")
+    source = tmp_path / "pack.png"
+    source.write_bytes(b"image")
+    service.save_collection_pack("HGT", "HGT_PACK", "Pack", "", 0, 0,
+                                 {"legendary": 1})
+
+    rel = service.attach_pack_image("HGT", "HGT_PACK", str(source))
+
+    assert rel == "packs/HGT_PACK.png"
+    assert (assets_dir / rel).read_bytes() == b"image"
+    assert service.list_collection_packs("HGT")[0].image == rel
+
+
 # ---- codes ---------------------------------------------------------------
 
 def test_code_is_normalized_to_uppercase(env):

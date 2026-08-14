@@ -175,7 +175,9 @@ class AppShell:
             ("shop", "Shop", self.go_shop),
             ("vice", "Vice Shop", self.go_vice_shop),
         ]
-        if self.ctx.settings.state.creator_enabled:
+        if self.ctx.settings.state.creator_enabled and not getattr(self.ctx, "hub_mode", False):
+            # In Hub mode the catalog is managed by World Hub; the legacy
+            # Creator stays installed but out of the way.
             entries.append(("creator", "Creator", self.go_creator))
         entries.append(("settings", "Settings", self.go_settings))
         self._entries = entries

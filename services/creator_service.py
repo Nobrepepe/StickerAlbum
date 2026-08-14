@@ -8,7 +8,8 @@ import shutil
 from pathlib import Path
 
 from models.draft import DraftCharacter, DraftCollection, DraftSticker, new_draft_skeleton
-from models.rarity import slot_rarity
+from models.catalog import Pack, PackDistribution, PackPool
+from models.rarity import RARITIES, slot_rarity
 from repositories._files import atomic_write_json
 from repositories._json_loading import load_json_file
 from repositories.collection_repository import CollectionRepository
@@ -21,6 +22,7 @@ ALLOWED_IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp")
 ALLOWED_SOUND_EXTS = (".mp3", ".wav", ".ogg", ".m4a")
 
 _CODE_RE = re.compile(r"^[A-Z]{3}$")
+_PACK_ID_RE = re.compile(r"^[A-Z0-9][A-Z0-9_-]{1,31}$")
 
 
 class CreatorError(AppError):
@@ -208,6 +210,149 @@ class CreatorService:
         if persist:
             self._drafts.upsert(draft)
         return rel
+
+    # ---- collection-owned packs -------------------------------------------
+
+    def _load_packs(self) -> dict:
+        raw = load_json_file(self._data_dir / "packs.json")
+        if not isinstance(raw, dict):
+            raise CreatorError("packs.json must contain an object keyed by pack ID.")
+        return raw
+
+    @staticmethod
+    def _pack_is_collection_owned(record: dict, code: str) -> bool:
+        """True only for packs whose every pool/card belongs to ``code``.
+
+        Cross-collection packs deliberately remain outside Creator.  Checking
+        every reference (rather than only collection_id) prevents Creator from
+        accidentally rewriting a hand-authored mixed pack.
+        """
+        if str(record.get("collection_id", "")) != code:
+            return False
+        for dist in record.get("distribution", ()):
+            refs = []
+            if dist.get("pool"):
+                refs.append(dist["pool"])
+            refs.extend(
+                item if isinstance(item, str) else item.get("pool", "")
+                for item in dist.get("pools", ())
+            )
+            refs.extend(dist.get("include", ()))
+            refs.extend(dist.get("exclude", ()))
+            if any(str(ref) != code and not str(ref).startswith(f"{code}_")
+                   for ref in refs):
+                return False
+        return True
+
+    @staticmethod
+    def _pack_from_record(pack_id: str, record: dict) -> Pack:
+        def parse_dist(d: dict) -> PackDistribution:
+            pools = tuple(
+                PackPool(str(p), 1.0) if isinstance(p, str)
+                else PackPool(str(p["pool"]), float(p.get("weight", 1.0)))
+                for p in d.get("pools", ())
+            )
+            return PackDistribution(
+                pool=str(d.get("pool", "")), value=str(d.get("value", "")),
+                quantity=int(d["quantity"]), pools=pools,
+                rarity_weights=tuple(
+                    (str(k), float(v))
+                    for k, v in d.get("rarity_weights", {}).items()
+                ),
+                include=tuple(map(str, d.get("include", ()))),
+                exclude=tuple(map(str, d.get("exclude", ()))),
+            )
+        return Pack(
+            id=pack_id, collection_id=str(record["collection_id"]),
+            name=str(record["name"]), description=str(record.get("description", "")),
+            price=int(record["price"]), foil_rate=float(record.get("foil_rate", 0)),
+            distribution=tuple(parse_dist(d) for d in record["distribution"]),
+            image=record.get("image"),
+        )
+
+    def list_collection_packs(self, code: str) -> list[Pack]:
+        code = self.normalize_code(code)
+        result = []
+        for pack_id, record in self._load_packs().items():
+            if isinstance(record, dict) and self._pack_is_collection_owned(record, code):
+                try:
+                    result.append(self._pack_from_record(str(pack_id), record))
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise CreatorError(f"Pack {pack_id} is malformed: {exc}") from exc
+        return result
+
+    def save_collection_pack(
+        self, code: str, pack_id: str, name: str, description: str,
+        price: int, foil_rate: float, quantities: dict[str, int],
+        image: str | None = None,
+    ) -> Pack:
+        """Create/update a simple rarity-based pack for one collection."""
+        code = self.normalize_code(code)
+        pack_id = (pack_id or "").strip().upper()
+        if not _PACK_ID_RE.fullmatch(pack_id):
+            raise CreatorError(
+                "The pack ID needs 2–32 letters, numbers, underscores, or hyphens."
+            )
+        if not (name or "").strip():
+            raise CreatorError("The pack needs a name.")
+        try:
+            price = int(price)
+            foil_rate = float(foil_rate)
+            counts = {rarity: int(quantities.get(rarity, 0)) for rarity in RARITIES}
+        except (TypeError, ValueError) as exc:
+            raise CreatorError("Price, foil rate, and quantities must be numbers.") from exc
+        if price < 0:
+            raise CreatorError("The pack price cannot be negative.")
+        if not 0 <= foil_rate <= 1:
+            raise CreatorError("The foil rate must be between 0 and 1.")
+        if any(q < 0 for q in counts.values()) or sum(counts.values()) < 1:
+            raise CreatorError("Add at least one sticker; quantities cannot be negative.")
+
+        packs = self._load_packs()
+        existing = packs.get(pack_id)
+        if existing is not None and not self._pack_is_collection_owned(existing, code):
+            raise CreatorError(
+                f"Pack ID {pack_id} belongs to a cross-collection or different pack."
+            )
+        record = {
+            "collection_id": code,
+            "name": name.strip(),
+            "description": (description or "").strip(),
+            "price": price,
+            "foil_rate": foil_rate,
+            "distribution": [
+                {"pool": code, "value": rarity, "quantity": quantity}
+                for rarity, quantity in counts.items() if quantity
+            ],
+            "image": image if image is not None else (
+                existing.get("image") if isinstance(existing, dict) else None
+            ),
+        }
+        packs[pack_id] = record
+        atomic_write_json(self._data_dir / "packs.json", packs)
+        return self._pack_from_record(pack_id, record)
+
+    def attach_pack_image(self, code: str, pack_id: str, source: str) -> str:
+        code = self.normalize_code(code)
+        packs = self._load_packs()
+        record = packs.get(pack_id)
+        if not isinstance(record, dict) or not self._pack_is_collection_owned(record, code):
+            raise CreatorError(f"No collection-owned pack with ID {pack_id}.")
+        ext = Path(source).suffix.lower()
+        rel = self._import_file(source, f"packs/{pack_id}{ext}", record.get("image"),
+                                ALLOWED_IMAGE_EXTS, "image")
+        record["image"] = rel
+        atomic_write_json(self._data_dir / "packs.json", packs)
+        return rel
+
+    def delete_collection_pack(self, code: str, pack_id: str) -> None:
+        code = self.normalize_code(code)
+        packs = self._load_packs()
+        record = packs.get(pack_id)
+        if not isinstance(record, dict) or not self._pack_is_collection_owned(record, code):
+            raise CreatorError(f"No collection-owned pack with ID {pack_id}.")
+        del packs[pack_id]
+        atomic_write_json(self._data_dir / "packs.json", packs)
 
     # ---- publishing ----------------------------------------------------------
 

@@ -12,15 +12,35 @@ def env(tmp_path):
     data_dir = tmp_path / "data"
     data_dir.mkdir()
     (data_dir / "collections.json").write_text(json.dumps(
-        [{"id": "HGT", "name": "Heights", "description": ""}]))
+        [{"id": "HGT", "name": "Heights", "description": "",
+          "cover_image": "covers/HGT.png"}]))
     (data_dir / "characters.json").write_text(json.dumps(
         [{"id": "HGT_C01", "collection_id": "HGT", "name": "Aria"}]))
     (data_dir / "stickers.json").write_text(json.dumps(
         [{"id": "HGT_001", "collection_id": "HGT", "character_id": "HGT_C01",
-          "number": 1, "name": "First", "rarity": "common"}]))
+          "number": 1, "name": "First", "rarity": "common",
+          "image": "stickers/HGT_001.png"}]))
+    (data_dir / "packs.json").write_text(json.dumps({
+        "HGT_PACK": {"collection_id": "HGT", "name": "Pack", "price": 500,
+                     "image": "packs/HGT_PACK.png",
+                     "distribution": [{"pool": "HGT", "value": "any", "quantity": 1}]}
+    }))
+    assets_dir = tmp_path / "assets"
+    for rel, content in {
+        "covers/HGT.png": b"cover",
+        "packs/HGT_PACK.png": b"pack",
+        "portraits/HGT_C01_tile.png": b"tile",
+        "portraits/HGT_C01_card.png": b"card",
+        "stickers/HGT_001.png": b"sticker",
+        "stickers/HGT_001_mask.png": b"mask",
+    }.items():
+        path = assets_dir / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
     state = UserStateRepository(tmp_path / "user_state.json")
     drafts = DraftRepository(data_dir / "drafts.json")
-    return BackupService(state, drafts, data_dir), state, drafts, data_dir, tmp_path
+    return (BackupService(state, drafts, data_dir, assets_dir), state, drafts,
+            data_dir, tmp_path)
 
 
 # ---- progress -----------------------------------------------------------------
@@ -89,14 +109,45 @@ def test_catalog_export_import_round_trip(env):
 
     bundle = json.loads(backup.read_text())
     assert bundle["format"] == "sticker-album-catalog"
+    assert bundle["version"] == 2
     assert bundle["collections"][0]["id"] == "HGT"
+    assert bundle["packs"]["HGT_PACK"]["name"] == "Pack"
+    assert set(bundle["assets"]) == {
+        "covers/HGT.png", "packs/HGT_PACK.png", "portraits/HGT_C01_card.png",
+        "portraits/HGT_C01_tile.png", "stickers/HGT_001.png",
+        "stickers/HGT_001_mask.png",
+    }
 
     service.reset_catalog()
+    (tmp / "assets/stickers/HGT_001.png").unlink()
+    (tmp / "assets/stickers/HGT_001_mask.png").unlink()
+    (data_dir / "packs.json").write_text("{}")
     assert json.loads((data_dir / "collections.json").read_text()) == []
 
     service.import_catalog(str(backup))
     assert json.loads((data_dir / "collections.json").read_text())[0]["id"] == "HGT"
     assert json.loads((data_dir / "stickers.json").read_text())[0]["id"] == "HGT_001"
+    assert json.loads((data_dir / "packs.json").read_text())["HGT_PACK"]["name"] == "Pack"
+    assert (tmp / "assets/stickers/HGT_001.png").read_bytes() == b"sticker"
+    assert (tmp / "assets/stickers/HGT_001_mask.png").read_bytes() == b"mask"
+
+
+def test_catalog_import_rejects_unsafe_asset_path_before_writing(env):
+    service, _, _, data_dir, tmp = env
+    backup = tmp / "catalog.json"
+    service.export_catalog(str(backup))
+    raw = json.loads(backup.read_text())
+    raw["collections"] = []
+    raw["assets"]["../escape.png"] = {
+        "encoding": "base64", "data": "bm90IHNhZmU="
+    }
+    backup.write_text(json.dumps(raw))
+
+    with pytest.raises(BackupError, match="Invalid asset path"):
+        service.import_catalog(str(backup))
+
+    assert json.loads((data_dir / "collections.json").read_text())[0]["id"] == "HGT"
+    assert not (tmp / "escape.png").exists()
 
 
 def test_catalog_import_rejects_wrong_format(env):

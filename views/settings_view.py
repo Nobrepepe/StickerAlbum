@@ -150,6 +150,158 @@ def build_settings(page: ft.Page, ctx, nav) -> ft.Control:
         ],
     )
 
+    def _worldhub_section() -> ft.Control:
+        from worldhub import consumer_service as hub
+        from worldhub.package_reader import PackageError
+
+        installed = hub.installed_productions()
+        if installed:
+            lines = [
+                ft.Text(
+                    f"Hub mode — {len(installed)} collection(s) installed from World Hub. "
+                    "The legacy Creator catalog is untouched and returns if all "
+                    "publications are removed.",
+                    size=13,
+                )
+            ]
+            for install in installed:
+                receipt = install.get("receipt") or {}
+                lines.append(ft.Text(
+                    f"• {receipt.get('productionName', install['productionId'][:8])} — "
+                    f"revision {receipt.get('productionRevision', '?')}, "
+                    f"publication {install['publicationId'][:8]}…",
+                    size=12, color="#8e8278",
+                ))
+        else:
+            lines = [ft.Text(
+                "Legacy mode — the catalog comes from this app's Creator. Install a "
+                "World Hub publication ZIP to make World Hub the catalog source.",
+                size=13,
+            )]
+
+        def notify(message: str, error: bool = False) -> None:
+            page.open(ft.SnackBar(ft.Text(message), bgcolor="#8C5B55" if error else None))
+
+        def rebuild(_=None):
+            nav.reload_catalog()
+            nav.go_settings()
+
+        def show_preview(staged):
+            preview = hub.preview(staged, owned_hub_ids=set())
+            detail = []
+            if preview.already_active:
+                detail.append("This publication is already active.")
+            if preview.added_characters:
+                detail.append("Characters added: " + ", ".join(preview.added_characters))
+            if preview.updated_characters:
+                detail.append("Characters updated: " + ", ".join(preview.updated_characters))
+            if preview.retired_characters:
+                detail.append("Characters retiring (owned stickers stay inspectable): "
+                              + ", ".join(preview.retired_characters))
+            if preview.changed_art:
+                detail.append(f"{preview.changed_art} artwork file(s) changed.")
+            if not detail:
+                detail.append("No visible content changes.")
+
+            def do_activate(_):
+                try:
+                    hub.activate(staged)
+                except Exception as error:
+                    notify(str(error), True)
+                    return
+                page.close(dialog)
+                notify("The publication is now active.")
+                rebuild()
+
+            def cancel(_):
+                staged.cleanup()
+                page.close(dialog)
+
+            dialog = ft.AlertDialog(
+                modal=True,
+                title=ft.Text(f"Activate “{preview.production_name}”?"),
+                content=ft.Column([ft.Text(t, size=13) for t in detail] + [
+                    ft.Text("Owned stickers, placements, savings, and settings are never touched. "
+                            "A failed import changes nothing.", size=12, color="#8e8278"),
+                ], tight=True, width=460),
+                actions=[ft.TextButton("Activate", on_click=do_activate),
+                         ft.TextButton("Cancel", on_click=cancel)],
+            )
+            page.open(dialog)
+
+        def install_zip(_):
+            def on_result(e: ft.FilePickerResultEvent):
+                if not e.files:
+                    return
+                try:
+                    staged = hub.stage_zip(e.files[0].path)
+                except Exception as error:
+                    notify(str(error), True)
+                    return
+                show_preview(staged)
+            picker = ft.FilePicker(on_result=on_result)
+            page.overlay.append(picker)
+            page.update()
+            picker.pick_files(allow_multiple=False, allowed_extensions=["zip"])
+
+        def link_folder(_):
+            def on_result(e: ft.FilePickerResultEvent):
+                if not e.path:
+                    return
+                try:
+                    staged = hub.stage_linked_folder(e.path)
+                except Exception as error:
+                    notify(str(error), True)
+                    return
+                show_preview(staged)
+            picker = ft.FilePicker(on_result=on_result)
+            page.overlay.append(picker)
+            page.update()
+            picker.get_directory_path()
+
+        def check_updates(_):
+            found = False
+            for install in installed:
+                try:
+                    staged = hub.check_for_update(install["productionId"])
+                except PackageError:
+                    continue
+                found = True
+                show_preview(staged)
+                break
+            if not found:
+                notify("No linked folder has an update.")
+
+        def roll_back(_):
+            for install in installed:
+                if install.get("previousPublicationId"):
+                    try:
+                        hub.rollback(install["productionId"])
+                    except Exception as error:
+                        notify(str(error), True)
+                        return
+                    notify("Rolled back to the previous publication.")
+                    rebuild()
+                    return
+            notify("Nothing to roll back.")
+
+        buttons = [
+            ft.FilledTonalButton("Install publication ZIP…", on_click=install_zip),
+            ft.FilledTonalButton("Install from production folder…", on_click=link_folder),
+        ]
+        if any(i.get("linkedFolder") for i in installed):
+            buttons.append(ft.FilledTonalButton("Check for updates", on_click=check_updates))
+        if any(i.get("previousPublicationId") for i in installed):
+            buttons.append(ft.TextButton("Roll back", on_click=roll_back))
+
+        return _section(
+            "World Hub content",
+            "Collections published from World Hub.",
+            lines + [ft.Row(buttons, spacing=10, wrap=True)],
+        )
+
+    worldhub_section = _worldhub_section()
+
     features_section = _section(
         "Features",
         "Optional parts of the app.",
@@ -166,6 +318,7 @@ def build_settings(page: ft.Page, ctx, nav) -> ft.Control:
     return ft.Column(
         [
             page_caption("account, data and sound"),
+            worldhub_section,
             progress_section,
             features_section,
         ],
