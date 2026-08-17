@@ -55,7 +55,41 @@ packageable for other platforms later).
 | `repositories/` | JSON loading and user-state persistence (no UI code) |
 | `services/` | Pack opening (injectable RNG), album placement rules, home summaries |
 | `views/`, `components/` | Flet screens and reusable controls |
+| `game/` | Sticker Game domain: templates, profiles, deck building, engine, abilities, AI, match log (no Flet) |
+| `game_data/` | `sticker_templates.json` (the 37 mechanical templates + the Blank) and `character_profiles.json` (optional profile overrides) |
 | `seed.py` | Deterministic demo catalog generator (only runs when `data/` is empty; `python seed.py --force` regenerates) |
+
+## Sticker Game (prototype v0.1)
+
+The **Play** tab turns the collection into a small offline match. It is
+additive: matches award nothing and change nothing — no sticker, placement,
+saving, vice point or catalog record is ever touched by a match.
+
+Each side fields three characters: a left starter, a right starter, and a
+reserve. The two starters' twenty stickers become one shared deck and hand;
+sticking a sticker into a lane adds its Strength, and after **every**
+individual turn each open lane's stronger side deals the full Power
+difference to the opposing character. Win both lanes to win; split them and
+the reserves settle it in a fresh central lane.
+
+- **Sandbox Match** treats every slot as owned — for rules and balance
+  testing. **Collection Match** uses what you actually own and replaces each
+  uncollected slot with a Cost 0 / Strength 0 Blank.
+- A character's mechanics come from one Core, one Style and one Signature.
+  Explicit assignments can be written into `game_data/character_profiles.json`;
+  everything else derives from the SHA-256 digest of the character's stable id,
+  so every character is playable and plays the same way on every machine.
+- Foil is cosmetic only, and the same seed with the same squads deals exactly
+  the same match — the seed is shown on the setup screen and in the match log.
+- Drag a sticker onto a lane to place it where you aimed; clicking a card and
+  then a lane does the same with a settled position.
+
+Balance evidence comes from the headless runner, which plays AI-vs-AI matches
+with no UI and no app data:
+
+```bash
+.venv/bin/python -m game.simulate --matches 200 --seed 1
+```
 
 ## Settings, backups, and resets
 

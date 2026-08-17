@@ -98,6 +98,10 @@ class MatchScreen:
         self._drag_point: tuple[float, float] | None = None
         self._drag_lane: str | None = None
         self._calibrated = True
+        # Stable controls: a drag mutates these instead of rebuilding the
+        # board, which would cancel the gesture it belongs to.
+        self._ghost = ft.Container(visible=False, opacity=0.85, data="drag-ghost")
+        self._fields: dict[str, ft.Container] = {}
 
         self.board = ft.Stack(width=BOARD_W, height=BOARD_H,
                               clip_behavior=ft.ClipBehavior.NONE)
@@ -153,30 +157,46 @@ class MatchScreen:
         if not self._playable(card):
             return
         self._drag_card = card
-        self._drag_point = self._board_point(event, hand_slot_x(index, count), HAND_Y)
         self._drag_lane = None
-        self.selected_id = card.instance_id
-        self.render()
+        self._ghost.content = card_face(card, STICKER_W, STICKER_H, selected=True)
+        self._move_ghost(self._board_point(event, hand_slot_x(index, count), HAND_Y))
 
     def _drag_update(self, event, index: int, count: int) -> None:
         if self._drag_card is None:
             return
-        point = self._board_point(event, hand_slot_x(index, count), HAND_Y)
+        self._move_ghost(self._board_point(event, hand_slot_x(index, count), HAND_Y))
+
+    def _move_ghost(self, point: tuple[float, float]) -> None:
+        """Follow the pointer without rebuilding anything.
+
+        Re-rendering the board mid-drag would replace the very control the
+        gesture belongs to and Flutter would cancel the drag, so only the
+        ghost and the lane highlights are touched until the card lands.
+        """
         # A pointer nowhere near the board means the calibration is unusable;
         # fall back to deterministic placement rather than a wild position.
         self._calibrated = (-300 <= point[0] <= BOARD_W + 300
                             and -300 <= point[1] <= BOARD_H + 300)
         self._drag_point = point
-        lane = lane_drop_target(point, self._open_player_lanes()) if self._calibrated else None
-        if lane != self._drag_lane:
-            self._drag_lane = lane
-        self.render()
+        lane = (lane_drop_target(point, self._open_player_lanes())
+                if self._calibrated else None)
+        self._drag_lane = lane
+
+        self._ghost.left = point[0] - STICKER_W / 2
+        self._ghost.top = point[1] - STICKER_H / 2
+        self._ghost.visible = True
+        self._safe_update(self._ghost)
+        for lane_id, field in self._fields.items():
+            highlighted = lane_id == lane
+            border = ft.border.all(2 if highlighted else 1,
+                                   GOLD if highlighted else CARD_BORDER)
+            if field.border != border:
+                field.border = border
+                self._safe_update(field)
 
     def _drag_end(self, _event) -> None:
         card, point, lane = self._drag_card, self._drag_point, self._drag_lane
-        self._drag_card = None
-        self._drag_point = None
-        self._drag_lane = None
+        self._clear_drag()
         if card is None or not self._playable(card):
             self.render()
             return
@@ -188,9 +208,27 @@ class MatchScreen:
                 if self._calibrated else self._auto_drop())
         self.begin_play(card.instance_id, lane, drop)
 
+    def _clear_drag(self) -> None:
+        """Drop the drag state. Also recovers from a gesture Flutter
+        cancelled instead of ending (a rebuild, a lost gesture arena)."""
+        self._drag_card = None
+        self._drag_point = None
+        self._drag_lane = None
+        self._ghost.visible = False
+
+    @staticmethod
+    def _safe_update(control) -> None:
+        if control.page is None:
+            return
+        try:
+            control.update()
+        except Exception:  # pragma: no cover - the view was torn down
+            pass
+
     # ---- commands ------------------------------------------------------
 
     def select_card(self, instance_id: str | None) -> None:
+        self._clear_drag()
         card = self._card_in_hand(instance_id) if instance_id else None
         self.selected_id = instance_id if card else None
         # Selecting a card also opens its slip: cost, both Strengths, rules
@@ -201,6 +239,7 @@ class MatchScreen:
 
     def tap_lane(self, lane_id: str) -> None:
         """Click-to-place: the same move as a drag, with a settled position."""
+        self._clear_drag()
         if self.selected_id is None:
             return
         card = self._card_in_hand(self.selected_id)
@@ -388,6 +427,7 @@ class MatchScreen:
 
     def render(self, *, update: bool = True) -> None:
         controls: list[ft.Control] = []
+        self._fields = {}
         for lane_id in self._visible_lanes():
             controls.extend(self._lane_controls(lane_id))
         if self.state.phase == "sudden_death":
@@ -396,6 +436,7 @@ class MatchScreen:
         controls.extend(self._middle_controls())
         controls.extend(self._hand_controls())
         controls.extend(self._overlay_controls())
+        controls.append(self._ghost)
         self.board.controls = controls
         if update and self.board.page is not None:
             self.page.update()
@@ -414,6 +455,16 @@ class MatchScreen:
                 lane.winner, "lane drawn")
             label = f"closed — {winner}"
 
+        field = field_paper(highlighted=highlighted and not closed, closed=closed)
+        field.left = x + 8
+        field.top = self._field_y(PLAYER)
+        field.on_click = lambda e, lane_id=lane_id: self.tap_lane(lane_id)
+        # A closed lane rejects every interaction.
+        field.disabled = closed
+        field.data = f"field-{lane_id}"
+        if not closed:
+            self._fields[lane_id] = field
+
         return [
             ft.Container(content=character_plate(lane.characters[AI], AI,
                                                  active=not closed),
@@ -423,14 +474,7 @@ class MatchScreen:
             ft.Container(content=power_strip(lane.power(PLAYER), lane.power(AI),
                                              closed_label=label),
                          left=x, top=POWER_Y),
-            ft.Container(
-                content=field_paper(highlighted=highlighted and not closed,
-                                    closed=closed),
-                left=x + 8, top=self._field_y(PLAYER),
-                on_click=lambda e, lane_id=lane_id: self.tap_lane(lane_id),
-                # A closed lane rejects every interaction.
-                disabled=closed,
-            ),
+            field,
             ft.Container(content=character_plate(lane.characters[PLAYER], PLAYER,
                                                  active=not closed),
                          left=x, top=400),
@@ -620,14 +664,6 @@ class MatchScreen:
                     ],
                     spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
-            ))
-
-        if self._drag_card is not None and self._drag_point is not None:
-            controls.append(ft.Container(
-                content=card_face(self._drag_card, STICKER_W, STICKER_H, selected=True),
-                left=self._drag_point[0] - STICKER_W / 2,
-                top=self._drag_point[1] - STICKER_H / 2,
-                opacity=0.85, data="drag-ghost",
             ))
 
         if self.inspecting is not None:

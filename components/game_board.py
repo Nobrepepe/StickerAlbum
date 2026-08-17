@@ -146,7 +146,10 @@ def card_art(card, width: float, height: float) -> ft.Control:
         caption, detail = "Missing sticker", f"slot {card.slot}" if card.slot else ""
         paper, edge = _BLANK_PAPER, CARD_BORDER
     else:
-        caption, detail = "Uncollected", f"slot {card.slot}"
+        # A revealed sticker whose art file is simply absent still gets its
+        # own name — only an uncollected one stays anonymous.
+        caption = card.name if card.revealed else "Uncollected"
+        detail = f"slot {card.slot}"
         paper, edge = RARITY_PAPER.get(card.rarity or "common", (_BLANK_PAPER, CARD_BORDER))
     return ft.Container(
         width=width, height=height, bgcolor=paper,

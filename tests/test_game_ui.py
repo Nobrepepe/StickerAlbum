@@ -559,3 +559,50 @@ def test_a_whole_match_can_be_driven_through_the_screen(game_ctx, mode):
     assert screen.state.finished
     assert screen.state.result is not None
     assert find_data(screen.board, "result-banner")
+
+
+def test_a_missing_art_file_still_names_a_collected_sticker(game_ctx):
+    """The seed catalog ships without artwork; a Sandbox card must still
+    read as itself rather than as something uncollected."""
+    screen, _page, _nav = make_match(game_ctx)
+    card = screen.player.hand[0]
+    assert card.revealed and card.image is None
+
+    texts = [c.value for c in walk(card_face(card, STICKER_W, STICKER_H))
+             if isinstance(c, ft.Text)]
+    assert card.name in texts
+    assert "Uncollected" not in texts
+
+
+def test_dragging_never_rebuilds_the_card_being_dragged(game_ctx):
+    """Rebuilding the board mid-drag replaces the control the gesture
+    belongs to, and Flutter then cancels the drag — so a drag must only
+    move the ghost and the lane highlights."""
+    screen, _page, _nav = make_match(game_ctx, adhesive=6)
+    card = screen.player.hand[0]
+    index = 0
+    count = len(screen.player.hand)
+    before = list(screen.board.controls)
+    hand_control = next(c for c in before if c.data == f"hand-{card.instance_id}")
+
+    screen._drag_start(
+        SimpleNamespace(global_x=hand_slot_x(index, count) + 10, global_y=HAND_Y + 10,
+                        local_x=10, local_y=10),
+        card, index, count)
+    rect = field_rect(RIGHT, PLAYER)
+    screen._drag_update(
+        SimpleNamespace(global_x=rect[0] + 40, global_y=rect[1] + 40,
+                        local_x=rect[0] + 40 - hand_slot_x(index, count),
+                        local_y=rect[1] + 40 - HAND_Y),
+        index, count)
+
+    assert screen.board.controls == before
+    assert next(c for c in screen.board.controls
+                if c.data == f"hand-{card.instance_id}") is hand_control
+    ghost = next(c for c in screen.board.controls if c.data == "drag-ghost")
+    assert ghost.visible is True
+    assert screen._drag_lane == RIGHT
+    assert screen._fields[RIGHT].border.top.width == 2
+
+    screen._drag_end(SimpleNamespace())
+    assert ghost.visible is False
