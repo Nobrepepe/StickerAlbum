@@ -370,6 +370,9 @@ def has_board_effect(card) -> bool:
     Used by the stalemate check: a Blank cannot, and neither can a card
     whose only effects are Shield or Draw with no printed Strength.
     """
+    if card.hidden:
+        # A card the acting side may not look at has to be assumed dangerous.
+        return True
     if card.strength > 0:
         return True
 

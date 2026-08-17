@@ -124,6 +124,8 @@ class CardInstance:
     # complete decks in Collection Match, and design 19.3 only promises
     # unique art and name "when owned or in Sandbox".
     revealed: bool = True
+    # A stand-in for a card the acting side is not allowed to see at all.
+    hidden: bool = False
 
     @property
     def cost(self) -> int:
@@ -456,6 +458,8 @@ def _face_down(side: str, zone: str, index: int) -> CardInstance:
         template=_HIDDEN_TEMPLATE,
         name="Face-down card",
         is_blank=True,
+        revealed=False,
+        hidden=True,
     )
 
 
