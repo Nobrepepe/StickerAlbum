@@ -99,10 +99,11 @@ def test_shell_uses_persistent_masthead_tabs_and_page():
 
     assert isinstance(shell.root, ft.Container)
     assert shell.content.bgcolor == PAGE_BG
-    assert len(shell.tabs_row.controls) == 6
+    assert len(shell.tabs_row.controls) == 7
     assert shell.tabs_row.wrap is not True
     assert shell._tabs["home"].bgcolor == TAB_ACTIVE
     assert shell._tabs["shop"].bgcolor == TAB_IDLE
+    assert "play" in shell._tabs
 
     shell._set("shop", ft.Container())
 

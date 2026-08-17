@@ -26,6 +26,8 @@ from views.album_view import build_album
 from views.collections_view import build_collections
 from views.creator_view import build_creator
 from views.errors_ui import show_info
+from views.game_match_view import build_game_match
+from views.game_setup_view import build_game_setup
 from views.home_view import build_home
 from views.pack_result_view import build_pack_result
 from views.settings_view import build_settings
@@ -174,6 +176,7 @@ class AppShell:
             ("collections", "Collections", self.go_collections),
             ("shop", "Shop", self.go_shop),
             ("vice", "Vice Shop", self.go_vice_shop),
+            ("play", "Play", self.go_play),
         ]
         if self.ctx.settings.state.creator_enabled and not getattr(self.ctx, "hub_mode", False):
             # In Hub mode the catalog is managed by World Hub; the legacy
@@ -268,6 +271,13 @@ class AppShell:
 
     def go_vice_shop(self):
         self._set("vice", build_vice_shop(self.page, self.ctx, self))
+
+    def go_play(self):
+        """Squad selection. A match only starts when the user says so."""
+        self._set("play", build_game_setup(self.page, self.ctx, self))
+
+    def go_match(self, setup):
+        self._set("play", build_game_match(self.page, self.ctx, self, setup))
 
     def go_creator(self):
         self._set("creator", build_creator(self.page, self.ctx, self))
