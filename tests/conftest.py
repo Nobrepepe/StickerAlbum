@@ -86,6 +86,23 @@ def settings_repo(tmp_path):
     return SettingsRepository(tmp_path / "settings.json")
 
 
+@pytest.fixture
+def game_ctx(repos, state_repo):
+    """The slice of AppContext the Sticker Game reads (and never writes)."""
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        collections=repos["collections"],
+        characters=repos["characters"],
+        stickers=repos["stickers"],
+        packs=repos["packs"],
+        state=state_repo,
+        hub_mode=False,
+        retired_sticker_ids=frozenset(),
+        retired_character_ids=frozenset(),
+    )
+
+
 def make_pack_service(repos, state_repo, seed=42, packs=None):
     import random
     return PackOpeningService(
