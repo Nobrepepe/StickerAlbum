@@ -1,0 +1,648 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "id": "core.powerhouse.solid_placement",
+      "kind": "core",
+      "group": "powerhouse",
+      "index": 1,
+      "slot": 1,
+      "cost": 1,
+      "strength": 2,
+      "text": "No ability.",
+      "effects": []
+    },
+    {
+      "id": "core.powerhouse.gather_force",
+      "kind": "core",
+      "group": "powerhouse",
+      "index": 2,
+      "slot": 2,
+      "cost": 1,
+      "strength": 1,
+      "text": "When Stuck: If you already had another sticker in this lane, this gains +1 Strength.",
+      "effects": [
+        {
+          "op": "boost",
+          "target": "self",
+          "amount": 1,
+          "condition": {"check": "friendly_sticker_in_lane"}
+        }
+      ]
+    },
+    {
+      "id": "core.powerhouse.heavy_layer",
+      "kind": "core",
+      "group": "powerhouse",
+      "index": 3,
+      "slot": 4,
+      "cost": 2,
+      "strength": 3,
+      "text": "No ability.",
+      "effects": []
+    },
+    {
+      "id": "core.powerhouse.reinforce",
+      "kind": "core",
+      "group": "powerhouse",
+      "index": 4,
+      "slot": 5,
+      "cost": 3,
+      "strength": 3,
+      "text": "When Stuck: You may give another friendly sticker in this lane +1 Strength.",
+      "effects": [
+        {
+          "op": "boost",
+          "target": "friendly_sticker_in_lane",
+          "amount": 1,
+          "optional": true,
+          "up_to": 1
+        }
+      ]
+    },
+    {
+      "id": "core.powerhouse.turn_the_tide",
+      "kind": "core",
+      "group": "powerhouse",
+      "index": 5,
+      "slot": 7,
+      "cost": 4,
+      "strength": 5,
+      "text": "When Stuck: If you were behind in this lane immediately before playing this, this gains +2 Strength.",
+      "effects": [
+        {
+          "op": "boost",
+          "target": "self",
+          "amount": 2,
+          "condition": {"check": "was_behind"}
+        }
+      ]
+    },
+    {
+      "id": "core.powerhouse.built_to_last",
+      "kind": "core",
+      "group": "powerhouse",
+      "index": 6,
+      "slot": 9,
+      "cost": 5,
+      "strength": 6,
+      "text": "When Stuck: You may give up to two other friendly stickers in this lane +1 Strength each.",
+      "effects": [
+        {
+          "op": "boost",
+          "target": "friendly_sticker_in_lane",
+          "amount": 1,
+          "optional": true,
+          "up_to": 2
+        }
+      ]
+    },
+
+    {
+      "id": "core.guardian.small_cover",
+      "kind": "core",
+      "group": "guardian",
+      "index": 1,
+      "slot": 1,
+      "cost": 1,
+      "strength": 1,
+      "text": "When Stuck: The allied character in this lane gains 2 Shield.",
+      "effects": [
+        {"op": "shield", "target": "allied_character_in_lane", "amount": 2}
+      ]
+    },
+    {
+      "id": "core.guardian.steady_support",
+      "kind": "core",
+      "group": "guardian",
+      "index": 2,
+      "slot": 2,
+      "cost": 1,
+      "strength": 2,
+      "text": "No ability.",
+      "effects": []
+    },
+    {
+      "id": "core.guardian.firm_cover",
+      "kind": "core",
+      "group": "guardian",
+      "index": 3,
+      "slot": 4,
+      "cost": 2,
+      "strength": 2,
+      "text": "When Stuck: The allied character in this lane gains 3 Shield.",
+      "effects": [
+        {"op": "shield", "target": "allied_character_in_lane", "amount": 3}
+      ]
+    },
+    {
+      "id": "core.guardian.shared_protection",
+      "kind": "core",
+      "group": "guardian",
+      "index": 4,
+      "slot": 5,
+      "cost": 3,
+      "strength": 3,
+      "text": "When Stuck: Each living allied character gains 2 Shield.",
+      "effects": [
+        {"op": "shield", "target": "all_living_allied_characters", "amount": 2}
+      ]
+    },
+    {
+      "id": "core.guardian.hold_the_line",
+      "kind": "core",
+      "group": "guardian",
+      "index": 5,
+      "slot": 7,
+      "cost": 4,
+      "strength": 4,
+      "text": "When Stuck: The allied character in this lane gains 5 Shield.",
+      "effects": [
+        {"op": "shield", "target": "allied_character_in_lane", "amount": 5}
+      ]
+    },
+    {
+      "id": "core.guardian.safe_ground",
+      "kind": "core",
+      "group": "guardian",
+      "index": 6,
+      "slot": 9,
+      "cost": 5,
+      "strength": 5,
+      "text": "When Stuck: Each living allied character gains 4 Shield.",
+      "effects": [
+        {"op": "shield", "target": "all_living_allied_characters", "amount": 4}
+      ]
+    },
+
+    {
+      "id": "core.disruptor.minor_interference",
+      "kind": "core",
+      "group": "disruptor",
+      "index": 1,
+      "slot": 1,
+      "cost": 1,
+      "strength": 1,
+      "text": "When Stuck: You may give an enemy sticker in this lane -1 Strength.",
+      "effects": [
+        {
+          "op": "weaken",
+          "target": "enemy_sticker_in_lane",
+          "amount": 1,
+          "optional": true,
+          "up_to": 1
+        }
+      ]
+    },
+    {
+      "id": "core.disruptor.probe",
+      "kind": "core",
+      "group": "disruptor",
+      "index": 2,
+      "slot": 2,
+      "cost": 1,
+      "strength": 2,
+      "text": "No ability.",
+      "effects": []
+    },
+    {
+      "id": "core.disruptor.undermine",
+      "kind": "core",
+      "group": "disruptor",
+      "index": 3,
+      "slot": 4,
+      "cost": 2,
+      "strength": 1,
+      "text": "When Stuck: You may give an enemy sticker in this lane -2 Strength.",
+      "effects": [
+        {
+          "op": "weaken",
+          "target": "enemy_sticker_in_lane",
+          "amount": 2,
+          "optional": true,
+          "up_to": 1
+        }
+      ]
+    },
+    {
+      "id": "core.disruptor.pressure_point",
+      "kind": "core",
+      "group": "disruptor",
+      "index": 4,
+      "slot": 5,
+      "cost": 3,
+      "strength": 3,
+      "text": "When Stuck: You may give an enemy sticker in this lane -1 Strength.",
+      "effects": [
+        {
+          "op": "weaken",
+          "target": "enemy_sticker_in_lane",
+          "amount": 1,
+          "optional": true,
+          "up_to": 1
+        }
+      ]
+    },
+    {
+      "id": "core.disruptor.strip_away",
+      "kind": "core",
+      "group": "disruptor",
+      "index": 5,
+      "slot": 7,
+      "cost": 4,
+      "strength": 3,
+      "text": "When Stuck: You may peel an enemy sticker in this lane with 2 or less Current Strength.",
+      "effects": [
+        {
+          "op": "peel",
+          "target": "enemy_sticker_in_lane",
+          "optional": true,
+          "up_to": 1,
+          "filter": {"max_current_strength": 2}
+        }
+      ]
+    },
+    {
+      "id": "core.disruptor.break_formation",
+      "kind": "core",
+      "group": "disruptor",
+      "index": 6,
+      "slot": 9,
+      "cost": 5,
+      "strength": 4,
+      "text": "When Stuck: You may peel an enemy sticker in this lane whose printed Cost is 3 or less.",
+      "effects": [
+        {
+          "op": "peel",
+          "target": "enemy_sticker_in_lane",
+          "optional": true,
+          "up_to": 1,
+          "filter": {"max_printed_cost": 3}
+        }
+      ]
+    },
+
+    {
+      "id": "core.tactician.pull_across",
+      "kind": "core",
+      "group": "tactician",
+      "index": 1,
+      "slot": 1,
+      "cost": 1,
+      "strength": 1,
+      "text": "When Stuck: If two lanes are open, you may move another friendly sticker from the other lane into this lane. Otherwise, this gains +1 Strength.",
+      "effects": [
+        {
+          "op": "branch",
+          "condition": {"check": "two_lanes_open"},
+          "then": [
+            {
+              "op": "move",
+              "target": "friendly_sticker_in_other_lane",
+              "optional": true,
+              "up_to": 1
+            }
+          ],
+          "otherwise": [
+            {"op": "boost", "target": "self", "amount": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "core.tactician.flexible_footing",
+      "kind": "core",
+      "group": "tactician",
+      "index": 2,
+      "slot": 2,
+      "cost": 1,
+      "strength": 2,
+      "text": "No ability.",
+      "effects": []
+    },
+    {
+      "id": "core.tactician.send_across",
+      "kind": "core",
+      "group": "tactician",
+      "index": 3,
+      "slot": 4,
+      "cost": 2,
+      "strength": 2,
+      "text": "When Stuck: If two lanes are open, you may move another friendly sticker from this lane to the other lane. Otherwise, this gains +1 Strength.",
+      "effects": [
+        {
+          "op": "branch",
+          "condition": {"check": "two_lanes_open"},
+          "then": [
+            {
+              "op": "move",
+              "target": "friendly_sticker_in_lane",
+              "optional": true,
+              "up_to": 1
+            }
+          ],
+          "otherwise": [
+            {"op": "boost", "target": "self", "amount": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "core.tactician.redirect",
+      "kind": "core",
+      "group": "tactician",
+      "index": 4,
+      "slot": 5,
+      "cost": 3,
+      "strength": 2,
+      "text": "When Stuck: If two lanes are open, you may move an enemy sticker from this lane to the other lane. Otherwise, you may give an enemy sticker in this lane -1 Strength.",
+      "effects": [
+        {
+          "op": "branch",
+          "condition": {"check": "two_lanes_open"},
+          "then": [
+            {
+              "op": "move",
+              "target": "enemy_sticker_in_lane",
+              "optional": true,
+              "up_to": 1
+            }
+          ],
+          "otherwise": [
+            {
+              "op": "weaken",
+              "target": "enemy_sticker_in_lane",
+              "amount": 1,
+              "optional": true,
+              "up_to": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "core.tactician.concentrate",
+      "kind": "core",
+      "group": "tactician",
+      "index": 5,
+      "slot": 7,
+      "cost": 4,
+      "strength": 4,
+      "text": "When Stuck: If two lanes are open, you may move up to two friendly stickers from the other lane into this lane. Otherwise, this gains +2 Strength.",
+      "effects": [
+        {
+          "op": "branch",
+          "condition": {"check": "two_lanes_open"},
+          "then": [
+            {
+              "op": "move",
+              "target": "friendly_sticker_in_other_lane",
+              "optional": true,
+              "up_to": 2
+            }
+          ],
+          "otherwise": [
+            {"op": "boost", "target": "self", "amount": 2}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "core.tactician.rearrange_the_board",
+      "kind": "core",
+      "group": "tactician",
+      "index": 6,
+      "slot": 9,
+      "cost": 5,
+      "strength": 5,
+      "text": "When Stuck: If two lanes are open, you may move up to two other stuck stickers between lanes. Otherwise, this gains +3 Strength.",
+      "effects": [
+        {
+          "op": "branch",
+          "condition": {"check": "two_lanes_open"},
+          "then": [
+            {
+              "op": "move",
+              "target": "any_stuck_sticker",
+              "optional": true,
+              "up_to": 2
+            }
+          ],
+          "otherwise": [
+            {"op": "boost", "target": "self", "amount": 3}
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "style.aggressive.press_forward",
+      "kind": "style",
+      "group": "aggressive",
+      "index": 1,
+      "slot": 3,
+      "cost": 1,
+      "strength": 2,
+      "text": "No ability.",
+      "effects": []
+    },
+    {
+      "id": "style.aggressive.exploit_lead",
+      "kind": "style",
+      "group": "aggressive",
+      "index": 2,
+      "slot": 6,
+      "cost": 2,
+      "strength": 3,
+      "text": "When Stuck: If you were ahead in this lane immediately before playing this, this gains +1 Strength.",
+      "effects": [
+        {
+          "op": "boost",
+          "target": "self",
+          "amount": 1,
+          "condition": {"check": "was_ahead"}
+        }
+      ]
+    },
+    {
+      "id": "style.aggressive.commit",
+      "kind": "style",
+      "group": "aggressive",
+      "index": 3,
+      "slot": 8,
+      "cost": 4,
+      "strength": 5,
+      "text": "When Stuck: If the opposing character in this lane had 15 or less Health immediately before playing this, this gains +2 Strength.",
+      "effects": [
+        {
+          "op": "boost",
+          "target": "self",
+          "amount": 2,
+          "condition": {"check": "enemy_character_health_at_most", "value": 15}
+        }
+      ]
+    },
+
+    {
+      "id": "style.patient.prepare",
+      "kind": "style",
+      "group": "patient",
+      "index": 1,
+      "slot": 3,
+      "cost": 1,
+      "strength": 1,
+      "text": "When Stuck: The allied character in this lane gains 1 Shield.",
+      "effects": [
+        {"op": "shield", "target": "allied_character_in_lane", "amount": 1}
+      ]
+    },
+    {
+      "id": "style.patient.wait_for_opening",
+      "kind": "style",
+      "group": "patient",
+      "index": 2,
+      "slot": 6,
+      "cost": 2,
+      "strength": 2,
+      "text": "When Stuck: If you were behind in this lane immediately before playing this, the allied character in this lane gains 2 Shield.",
+      "effects": [
+        {
+          "op": "shield",
+          "target": "allied_character_in_lane",
+          "amount": 2,
+          "condition": {"check": "was_behind"}
+        }
+      ]
+    },
+    {
+      "id": "style.patient.endure",
+      "kind": "style",
+      "group": "patient",
+      "index": 3,
+      "slot": 8,
+      "cost": 4,
+      "strength": 4,
+      "text": "When Stuck: The allied character in this lane gains 4 Shield.",
+      "effects": [
+        {"op": "shield", "target": "allied_character_in_lane", "amount": 4}
+      ]
+    },
+
+    {
+      "id": "style.efficient.fresh_option",
+      "kind": "style",
+      "group": "efficient",
+      "index": 1,
+      "slot": 3,
+      "cost": 1,
+      "strength": 1,
+      "text": "When Stuck: Draw 1.",
+      "effects": [{"op": "draw", "amount": 1}]
+    },
+    {
+      "id": "style.efficient.keep_options_open",
+      "kind": "style",
+      "group": "efficient",
+      "index": 2,
+      "slot": 6,
+      "cost": 2,
+      "strength": 2,
+      "text": "When Stuck: Draw 1.",
+      "effects": [{"op": "draw", "amount": 1}]
+    },
+    {
+      "id": "style.efficient.find_the_right_piece",
+      "kind": "style",
+      "group": "efficient",
+      "index": 3,
+      "slot": 8,
+      "cost": 3,
+      "strength": 3,
+      "text": "When Stuck: Draw 2.",
+      "effects": [{"op": "draw", "amount": 2}]
+    },
+
+    {
+      "id": "signature.overwhelming_finish",
+      "kind": "signature",
+      "group": "overwhelming_finish",
+      "index": 1,
+      "slot": 10,
+      "cost": 6,
+      "strength": 9,
+      "text": "No ability.",
+      "effects": []
+    },
+    {
+      "id": "signature.grand_shelter",
+      "kind": "signature",
+      "group": "grand_shelter",
+      "index": 1,
+      "slot": 10,
+      "cost": 6,
+      "strength": 6,
+      "text": "When Stuck: The allied character in this lane gains 8 Shield. If another allied character is living in another open lane, it gains 4 Shield.",
+      "effects": [
+        {"op": "shield", "target": "allied_character_in_lane", "amount": 8},
+        {"op": "shield", "target": "allied_character_in_other_open_lane", "amount": 4}
+      ]
+    },
+    {
+      "id": "signature.total_disruption",
+      "kind": "signature",
+      "group": "total_disruption",
+      "index": 1,
+      "slot": 10,
+      "cost": 6,
+      "strength": 5,
+      "text": "When Stuck: You may peel any one enemy sticker in this lane.",
+      "effects": [
+        {
+          "op": "peel",
+          "target": "enemy_sticker_in_lane",
+          "optional": true,
+          "up_to": 1
+        }
+      ]
+    },
+    {
+      "id": "signature.master_reposition",
+      "kind": "signature",
+      "group": "master_reposition",
+      "index": 1,
+      "slot": 10,
+      "cost": 6,
+      "strength": 6,
+      "text": "When Stuck: If two lanes are open, you may move up to three other stuck stickers between lanes. Otherwise, this gains +3 Strength.",
+      "effects": [
+        {
+          "op": "branch",
+          "condition": {"check": "two_lanes_open"},
+          "then": [
+            {
+              "op": "move",
+              "target": "any_stuck_sticker",
+              "optional": true,
+              "up_to": 3
+            }
+          ],
+          "otherwise": [
+            {"op": "boost", "target": "self", "amount": 3}
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "blank.missing_slot",
+      "kind": "blank",
+      "group": "blank",
+      "index": 1,
+      "slot": 0,
+      "cost": 0,
+      "strength": 0,
+      "text": "No ability.",
+      "effects": []
+    }
+  ]
+}
