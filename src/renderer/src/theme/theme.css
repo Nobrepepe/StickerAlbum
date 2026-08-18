@@ -1,0 +1,67 @@
+/* The app's single fixed look: a kraft-paper desk and cream card stock. */
+
+@font-face {
+  font-family: 'Archivo';
+  src: url('/fonts/Archivo-Variable.ttf') format('truetype-variations');
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: 'Courier Prime';
+  src: url('/fonts/CourierPrime-Regular.ttf') format('truetype');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'DM Sans';
+  src: url('/fonts/DMSans-Variable.ttf') format('truetype-variations');
+  font-weight: 100 900;
+}
+
+:root {
+  --desk-bg: #c8b9a2;
+  --tab-idle: #c4b298;
+  --tab-active: #fdfaf3;
+  --page-bg: #fdfaf3;
+  --card-bg: #f4efe6;
+  --card-border: #ded2bc;
+  --board-bg: #ffffff;
+  --ink: #2f2618;
+  --ink-soft: #6b5f4c;
+  --tape: #f0e6cd;
+  --gold: #c9a86a;
+  --stamp-red: #a8563a;
+  --track-bg: #d9cdb8;
+
+  --display-font: 'Archivo', sans-serif;
+  --meta-font: 'Courier Prime', monospace;
+  --body-font: 'DM Sans', sans-serif;
+
+  /* Everything in the app is flat and square. */
+  --paper-shadow: 3px 4px 0 rgba(47, 38, 24, 0.22);
+  --hard-shadow: 2px 2px 0 rgba(47, 38, 24, 0.35);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--desk-bg);
+  color: var(--ink);
+  font-family: var(--body-font);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button {
+  font-family: inherit;
+  border-radius: 0;
+}

@@ -1,15 +1,14 @@
-.venv/
-__pycache__/
-*.pyc
-.pytest_cache/
+node_modules/
+out/
+dist/
 app_data/
 .claude/settings.local.json
 .claude/launch.json
 
-# Collection art and voice lines are imported through the Creator and backed
-# up outside the repo — keeping them here made every version gigabytes wide.
-# Only the app's own cues and the naming conventions stay tracked; anything
-# missing renders as a styled placeholder.
+# Collection art and voice lines arrive through World Hub — keeping them
+# here made every version gigabytes wide. Only the app's own cues and the
+# naming conventions stay tracked; anything missing renders as a styled
+# placeholder.
 assets/*
 !assets/README.txt
 !assets/fonts/
@@ -22,3 +21,14 @@ assets/sounds/*
 !assets/sounds/reveal.wav
 !assets/sounds/new.wav
 album-catalog-backup.json
+
+# World Hub publication packages. Each republish drops another ~12 MB
+# bundle of the same artwork here; the app installs them into userData and
+# keeps its own copy, so the repo does not need the history.
+stickeralbum-*.zip
+
+# Retired Python implementation leftovers
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
