@@ -15,6 +15,7 @@ Renames and art updates never change ownership.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import tempfile
@@ -30,6 +31,8 @@ from worldhub.package_reader import (
     load_package,
     read_current_pointer,
 )
+
+log = logging.getLogger(__name__)
 
 APP_TYPE = "sticker-album.collection"
 
@@ -66,6 +69,9 @@ class UpdatePreview:
     owned_retiring_stickers: int = 0
     changed_art: int = 0
     already_active: bool = False
+    # Installed productions this package supersedes: the same collection
+    # republished from a new World Hub production.
+    replaces: list[str] = dataclass_field(default_factory=list)
 
 
 @dataclass
@@ -142,6 +148,53 @@ def stage_linked_folder(folder: Path | str) -> StagedPackage:
         raise
 
 
+def _collection_identity(package: PackageInfo) -> tuple[str | None, frozenset[str]]:
+    """What makes two packages the same album collection.
+
+    The production id is not it: republishing from a new World Hub
+    production changes that while the content stays the same collection.
+    The world entity and the character uuids do identify it — sticker
+    identity is built out of those uuids, so two installs that share a
+    character are the same collection by construction.
+    """
+    worlds = [
+        entity["id"] for entity in package.entities
+        if entity.get("type") == "world"
+    ]
+    characters = frozenset(
+        (package.content.get("selections") or {}).get("album_characters") or []
+    )
+    return (worlds[0] if worlds else None, characters)
+
+
+def _is_same_collection(left: tuple, right: tuple) -> bool:
+    left_world, left_characters = left
+    right_world, right_characters = right
+    if left_world and right_world and left_world == right_world:
+        return True
+    return bool(left_characters & right_characters)
+
+
+def superseded_productions(package: PackageInfo) -> list[dict]:
+    """Installed productions this package replaces.
+
+    Two installs of the same collection would put the same sticker ids in
+    the catalog twice — the album would show the collection twice and every
+    character would appear to have twenty slots.
+    """
+    identity = _collection_identity(package)
+    superseded = []
+    for install in installed_productions():
+        if install["productionId"] == package.production_id:
+            continue
+        other = active_package(install["productionId"])
+        if other is None:
+            continue
+        if _is_same_collection(identity, _collection_identity(other)):
+            superseded.append(install)
+    return superseded
+
+
 def installed_productions() -> list[dict]:
     """Every installed production with its active pointer and receipt."""
     result = []
@@ -211,6 +264,10 @@ def preview(staged: StagedPackage, owned_hub_ids: set[str] | None = None) -> Upd
         production_revision=package.manifest["production"]["revision"],
         published_at=package.manifest["publishedAt"],
         already_active=bool(existing and existing.publication_id == package.publication_id),
+        replaces=[
+            (install.get("receipt") or {}).get("productionName") or install["productionId"]
+            for install in superseded_productions(package)
+        ],
     )
     new_characters = selections.get("album_characters") or []
     for character_id in new_characters:
@@ -272,7 +329,39 @@ def activate(staged: StagedPackage) -> dict:
         staged.cleanup()
         shutil.rmtree(media_dir, ignore_errors=True)
         raise
-    return {"productionId": production_id, "publicationId": publication_id}
+
+    # The install itself is committed by this point; tidying up after it is
+    # best-effort and must never take it back down.
+    replaced = []
+    try:
+        replaced = [install["productionId"] for install in superseded_productions(package)]
+        for production in replaced:
+            uninstall(production)
+        _prune_publications(base, keep={publication_id, pointer["previousPublicationId"]})
+    except OSError as error:  # pragma: no cover - filesystem trouble only
+        log.warning("Could not clean up superseded publications: %s", error)
+    return {
+        "productionId": production_id,
+        "publicationId": publication_id,
+        "replaced": replaced,
+    }
+
+
+def _prune_publications(base: Path, keep: set) -> None:
+    """Drop publications this production no longer needs.
+
+    The active one and the one behind it stay — rollback needs that — and
+    everything older goes, with its copied media. Otherwise every publish
+    leaves another full copy of the artwork on disk forever.
+    """
+    publications = base / "publications"
+    if not publications.is_dir():
+        return
+    wanted = {publication for publication in keep if publication}
+    for entry in publications.iterdir():
+        if entry.is_dir() and entry.name not in wanted:
+            shutil.rmtree(entry, ignore_errors=True)
+            shutil.rmtree(media_root() / entry.name, ignore_errors=True)
 
 
 def rollback(production_id: str) -> dict:
@@ -296,8 +385,19 @@ def rollback(production_id: str) -> dict:
 
 
 def uninstall(production_id: str) -> None:
-    """Remove an installed production's cache (never user state)."""
-    shutil.rmtree(production_dir(production_id), ignore_errors=True)
+    """Remove an installed production's cache and its copied media.
+
+    User state is never touched: ownership is keyed by
+    hub:<characterUuid>:<slot>, so it survives an uninstall and reattaches
+    when the same characters are installed again.
+    """
+    base = production_dir(production_id)
+    publications = base / "publications"
+    if publications.is_dir():
+        for entry in publications.iterdir():
+            if entry.is_dir():
+                shutil.rmtree(media_root() / entry.name, ignore_errors=True)
+    shutil.rmtree(base, ignore_errors=True)
 
 
 def check_for_update(production_id: str) -> StagedPackage:

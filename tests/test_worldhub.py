@@ -417,3 +417,127 @@ class TestCharacterArt:
         assert set(contract["requiredRecipes"]) == {
             "square", "thumbnail_square", "tile_16x9", "full_body_9x16",
         }
+
+
+class TestOneCopyPerCollection:
+    """World Hub can republish a collection from a brand-new production.
+    The album must end up with one copy of it, not two.
+
+    `republished.zip` is `character-art.zip` under a different production
+    and publication id — same world, same character, same sticker ids.
+    """
+
+    def test_republishing_from_a_new_production_replaces_the_old_install(self, hub_paths):
+        install("character-art.zip")
+        first = build_context()
+        collection = first.collections.list_all()[0]
+        character = first.characters.list_all()[0]
+        sticker = first.stickers.list_by_character(character.id)[0]
+        first.state.add_copy(sticker.id, "normal", 2)
+        first.state.set_placement(sticker.id, "normal")
+        first.state.save()
+
+        result = install("republished.zip")
+
+        assert result["replaced"] == [collection.id]
+        assert len(hub.installed_productions()) == 1
+
+        ctx = build_context()
+        assert len(ctx.collections.list_all()) == 1
+        assert len(ctx.characters.list_all()) == 1
+        # The album's own invariant: ten slots per character, not twenty.
+        assert len(ctx.stickers.list_by_character(character.id)) == 10
+        assert len(ctx.stickers.all_ids()) == 10
+        # Ownership is keyed by the character uuid, so it rides across.
+        assert ctx.state.total_owned(sticker.id) == 2
+        assert ctx.state.state.placements.get(sticker.id) == "normal"
+
+    def test_the_replaced_production_leaves_nothing_behind(self, hub_paths):
+        install("character-art.zip")
+        old = hub.installed_productions()[0]
+        old_media = paths.ASSETS_DIR / "worldhub" / old["publicationId"]
+        assert old_media.is_dir()
+
+        install("republished.zip")
+
+        assert not hub.production_dir(old["productionId"]).exists()
+        assert not old_media.exists(), "copied media went with it"
+        remaining = sorted(p.name for p in (paths.ASSETS_DIR / "worldhub").iterdir())
+        assert remaining == [hub.installed_productions()[0]["publicationId"]]
+
+    def test_a_different_collection_still_installs_alongside(self, hub_paths):
+        """Replacement is per collection, not a one-publication-at-a-time app."""
+        install("character-art.zip")
+        install("valid-v1.zip")
+
+        ctx = build_context()
+        assert len(hub.installed_productions()) == 2
+        assert len(ctx.collections.list_all()) == 2
+        names = {c.name for c in ctx.collections.list_all()}
+        assert names == {"Hidden Village", "Emberfall Collection"}
+
+    def test_reinstalling_the_same_publication_changes_nothing(self, hub_paths):
+        def pointers():
+            return [
+                (i["productionId"], i["publicationId"], i["previousPublicationId"])
+                for i in hub.installed_productions()
+            ]
+
+        install("character-art.zip")
+        before = pointers()
+
+        result = install("character-art.zip")
+
+        assert result["replaced"] == []
+        assert pointers() == before
+        assert len(build_context().stickers.all_ids()) == 10
+
+    def test_the_preview_names_the_collection_it_will_replace(self, hub_paths):
+        install("character-art.zip")
+        staged = hub.stage_zip(FIXTURES / "republished.zip")
+        try:
+            preview = hub.preview(staged)
+            assert preview.replaces == ["StickerAlbum"]
+        finally:
+            staged.cleanup()
+
+        fresh = hub.stage_zip(FIXTURES / "valid-v1.zip")
+        try:
+            assert hub.preview(fresh).replaces == []
+        finally:
+            fresh.cleanup()
+
+
+class TestPublicationRetention:
+    def test_only_the_active_and_previous_publications_are_kept(self, hub_paths):
+        install("valid-v1.zip")
+        install("valid-v2.zip")
+        install("valid-v1.zip")  # a third publish of the same production
+
+        base = hub.production_dir(EXPECTED["productionId"])
+        kept = {entry.name for entry in (base / "publications").iterdir()}
+        pointer = hub.read_current_pointer(base)
+
+        assert kept == {pointer["publicationId"], pointer["previousPublicationId"]}
+        media = {entry.name for entry in (paths.ASSETS_DIR / "worldhub").iterdir()}
+        assert media == kept, "media follows the publications that are kept"
+
+    def test_rollback_still_works_after_pruning(self, hub_paths):
+        install("valid-v1.zip")
+        v1_characters = {c.name for c in build_context().characters.list_all()}
+        install("valid-v2.zip")
+        assert {c.name for c in build_context().characters.list_all()} != v1_characters
+
+        hub.rollback(EXPECTED["productionId"])
+
+        assert {c.name for c in build_context().characters.list_all()} == v1_characters
+
+    def test_uninstall_removes_the_copied_media_too(self, hub_paths):
+        install("valid-v1.zip")
+        publication = hub.installed_productions()[0]["publicationId"]
+        assert (paths.ASSETS_DIR / "worldhub" / publication).is_dir()
+
+        hub.uninstall(EXPECTED["productionId"])
+
+        assert not (paths.ASSETS_DIR / "worldhub" / publication).exists()
+        assert not hub.hub_mode()

@@ -200,6 +200,12 @@ def build_settings(page: ft.Page, ctx, nav) -> ft.Control:
                               + ", ".join(preview.retired_characters))
             if preview.changed_art:
                 detail.append(f"{preview.changed_art} artwork file(s) changed.")
+            if preview.replaces:
+                detail.append(
+                    "Replaces the installed copy of this collection: "
+                    + ", ".join(preview.replaces)
+                    + ". Your owned stickers and placements are kept."
+                )
             if not detail:
                 detail.append("No visible content changes.")
 
