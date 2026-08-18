@@ -221,3 +221,102 @@ class TestLinkedFolder:
         assert hub.hub_mode(), "works offline from the installed cache"
         installed = hub.installed_productions()
         assert installed[0]["publicationId"] == EXPECTED["publicationV2"]
+
+
+class TestContractEvolution:
+    """World Hub can rename recipes and revise the contract; a package that
+    still speaks Package Protocol 1 has to keep installing.
+
+    `renamed-recipes.zip` is the real single-character publication with its
+    image blobs swapped for 1x1 stand-ins: contract revision 4, recipes
+    portrait_3x4 / square / tile_16x9, cover role world.cover.
+    """
+
+    def test_a_revised_contract_still_installs(self, hub_paths):
+        import zipfile as zf
+
+        with zf.ZipFile(FIXTURES / "renamed-recipes.zip") as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            contract = json.loads(archive.read("production/contract.json"))
+        # The contract was edited in the Hub four times; its *format* is
+        # still 1, and that is the only thing compatibility depends on.
+        assert manifest["contract"]["version"] == 4
+        assert contract["contractVersion"] == 1
+
+        install("renamed-recipes.zip")
+        ctx = build_context()
+
+        assert ctx.hub_mode is True
+        collection = ctx.collections.list_all()[0]
+        assert collection.name == "Hidden Village"
+        characters = ctx.characters.list_by_collection(collection.id)
+        assert [c.name for c in characters] == ["Ayame"]
+        stickers = ctx.stickers.list_by_character(characters[0].id)
+        assert len(stickers) == 10
+        assert [s.rarity for s in sorted(stickers, key=lambda s: s.number)] == list(RARITY_PATTERN)
+
+    def test_media_follows_the_recipes_the_contract_declares(self, hub_paths):
+        install("renamed-recipes.zip")
+        ctx = build_context()
+        collection = ctx.collections.list_all()[0]
+        character = ctx.characters.list_by_collection(collection.id)[0]
+        stickers = ctx.stickers.list_by_character(character.id)
+
+        # Every sticker takes the full-size art the contract names first,
+        # not the thumbnail that also ships for it.
+        assert all(s.image.endswith("-square.webp") for s in stickers), [
+            s.image for s in stickers
+        ]
+        assert character.portrait_image.endswith("-portrait_3x4.webp")
+        assert collection.cover_image.endswith("-tile_16x9.webp")
+        for relative in [s.image for s in stickers] + [
+            character.portrait_image, collection.cover_image
+        ]:
+            assert (paths.ASSETS_DIR / relative).is_file(), relative
+
+    def test_recipe_preference_is_read_from_the_package_not_hardcoded(self, hub_paths):
+        staged = hub.stage_zip(FIXTURES / "renamed-recipes.zip")
+        try:
+            package = staged.package
+            assert package.recipes_for("stickers") == ["square", "thumbnail_square"]
+            assert package.recipes_for("char_portrait") == ["portrait_3x4", "thumbnail_square"]
+            assert package.recipes_for("collection_cover") == ["tile_16x9"]
+            assert package.recipes_for("pack_image") == ["tile_16x9"]
+            # Nested per-item asset fields are declared too.
+            assert package.recipes_for("sticker_sound") == []
+            assert package.recipes_for("nonexistent_set") == []
+        finally:
+            staged.cleanup()
+
+    def test_the_older_publication_still_installs_unchanged(self, hub_paths):
+        """The recipes the previous contract named still resolve."""
+        install("valid-v1.zip")
+        ctx = build_context()
+        collection = ctx.collections.list_all()[0]
+        character = ctx.characters.list_by_collection(collection.id)[0]
+        sticker = ctx.stickers.list_by_character(character.id)[0]
+        assert "-card_3x4." in sticker.image
+        assert "-landscape_16x9." in collection.cover_image
+
+    def test_a_package_the_app_cannot_read_is_still_refused(self, hub_paths, tmp_path):
+        """Loosening the version gate must not loosen the format gate."""
+        import zipfile as zf
+
+        broken = tmp_path / "bad-contract-format.zip"
+        with zf.ZipFile(FIXTURES / "renamed-recipes.zip") as source:
+            payloads = {name: source.read(name) for name in source.namelist()}
+        contract = json.loads(payloads["production/contract.json"])
+        contract["contractVersion"] = 2  # a format this app does not know
+        payloads["production/contract.json"] = json.dumps(contract).encode()
+        checks = {
+            name: __import__("hashlib").sha256(data).hexdigest()
+            for name, data in sorted(payloads.items()) if name != "checksums.json"
+        }
+        payloads["checksums.json"] = json.dumps(checks).encode()
+        with zf.ZipFile(broken, "w") as out:
+            for name, data in sorted(payloads.items()):
+                out.writestr(name, data)
+
+        with pytest.raises(PackageError, match="contract format"):
+            hub.activate(hub.stage_zip(broken))
+        assert not hub.hub_mode()

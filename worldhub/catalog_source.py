@@ -52,10 +52,12 @@ def _owned_hub_sticker_ids() -> set[str]:
     return owned
 
 
-def _media(package: PackageInfo, asset_id: str | None, preferred: list[str]) -> str | None:
+def _media(package: PackageInfo, asset_id: str | None, set_id: str) -> str | None:
+    """Resolve one asset to a served file, preferring the recipes the
+    package's own contract declares for that set (best first)."""
     if not asset_id:
         return None
-    entry = package.asset_file(asset_id, preferred)
+    entry = package.asset_file(asset_id, package.recipes_for(set_id))
     if entry is None:
         return None
     from pathlib import Path
@@ -78,7 +80,7 @@ def _collection_records(package: PackageInfo, catalog: HubCatalog,
     if not retired:
         cover_items = (asset_sets.get("collection_cover") or [])
         cover = _media(package, cover_items[0]["assetId"] if cover_items else None,
-                       ["landscape_16x9"])
+                       "collection_cover")
         catalog.collections.append({
             "id": production_id,
             "name": str(values.get("collection_title") or "Untitled collection"),
@@ -93,7 +95,7 @@ def _collection_records(package: PackageInfo, catalog: HubCatalog,
                 "description": str(pack.get("pack_description") or ""),
                 "price": int(pack.get("pack_price") or 0),
                 "foil_rate": float(pack.get("pack_foil_rate") or 0.0),
-                "image": _media(package, pack.get("pack_image"), ["card_3x4"]),
+                "image": _media(package, pack.get("pack_image"), "pack_image"),
                 "distribution": [
                     {
                         "pool": production_id,
@@ -118,7 +120,7 @@ def _collection_records(package: PackageInfo, catalog: HubCatalog,
             "description": entity.get("summary", ""),
             "portrait_image": _media(
                 package, portrait_items[0]["assetId"] if portrait_items else None,
-                ["card_3x4", "thumbnail_square"]),
+                "char_portrait"),
         })
         if retired:
             catalog.retired_character_ids.add(local_character_id)
@@ -132,9 +134,10 @@ def _collection_records(package: PackageInfo, catalog: HubCatalog,
                 "number": (order - 1) * 10 + slot,
                 "name": str(item_values.get("sticker_name") or f"Sticker {slot}"),
                 "rarity": slot_rarity(slot),
-                "image": _media(package, item["assetId"], ["card_3x4", "thumbnail_square"]),
+                "image": _media(package, item["assetId"], "stickers"),
                 "flavor_text": str(item_values.get("sticker_flavor") or ""),
-                "sound": _media(package, item_values.get("sticker_sound"), ["original"]),
+                "sound": _media(package, item_values.get("sticker_sound"),
+                                "sticker_sound"),
             })
             if retired:
                 catalog.retired_sticker_ids.add(sticker_id)

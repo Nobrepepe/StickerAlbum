@@ -17,7 +17,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 SUPPORTED_PROTOCOL_VERSIONS = {1}
-SUPPORTED_CONTRACT_VERSIONS = {1}
+# The *format* of the contract document, not the revision of the contract
+# itself. World Hub bumps `manifest.contract.version` every time the app's
+# contract is edited there — a new recipe, a renamed role — and none of that
+# changes how a package is read. Gating on it would reject every package the
+# moment the contract was touched.
+SUPPORTED_CONTRACT_FORMAT_VERSIONS = {1}
 PACKAGE_FORMAT = "world-hub-package"
 CONTRACT_FORMAT = "world-hub-application-contract"
 
@@ -64,8 +69,53 @@ class PackageInfo:
                     return entry
         return entries[0] if entries else None
 
+    def recipes_for(self, set_id: str) -> list[str]:
+        """The recipes the package's own contract declares for an asset set,
+        best first.
+
+        Recipe names are World Hub's to choose, and they change: reading them
+        out of the embedded contract means a rename over there needs no code
+        change over here.
+        """
+        return list(_declared_recipes(self.contract).get(set_id, ()))
+
     def absolute(self, package_path: str) -> Path:
         return self.root / Path(*package_path.split("/"))
+
+
+def _declared_recipes(contract: dict) -> dict[str, tuple[str, ...]]:
+    """Map every asset set and assetRef field in a contract to its recipes.
+
+    Covers the three places a contract can declare them: top-level asset
+    sets, the asset sets hanging off an entity selection, and assetRef
+    production fields (including the ones nested inside list fields).
+    """
+    found: dict[str, tuple[str, ...]] = {}
+
+    def remember(record: dict) -> None:
+        set_id = record.get("id")
+        recipes = record.get("recipes")
+        if isinstance(set_id, str) and isinstance(recipes, list):
+            found[set_id] = tuple(str(recipe) for recipe in recipes)
+
+    def walk_fields(fields) -> None:
+        for field_record in fields or []:
+            if field_record.get("type") == "assetRef":
+                remember(field_record)
+            walk_fields(field_record.get("fields") or field_record.get("itemFields"))
+
+    def walk_sets(sets) -> None:
+        for record in sets or []:
+            remember(record)
+            # A set's per-item fields can reference assets of their own
+            # (a sticker's voice line, for instance).
+            walk_fields(record.get("itemFields"))
+
+    walk_sets(contract.get("assetSets"))
+    for selection in contract.get("entitySelections") or []:
+        walk_sets(selection.get("assetSets"))
+    walk_fields(contract.get("productionFields"))
+    return found
 
 
 def _sha256(path: Path) -> str:
@@ -120,7 +170,8 @@ def load_package(root: Path, expected_app_type: str) -> PackageInfo:
     manifest = _read_json(root, "manifest.json")
     if not isinstance(manifest, dict) or manifest.get("format") != PACKAGE_FORMAT:
         raise PackageError("This is not a World Hub package.")
-    if manifest.get("protocolVersion") not in SUPPORTED_PROTOCOL_VERSIONS:
+    protocol_version = manifest.get("protocolVersion")
+    if protocol_version not in SUPPORTED_PROTOCOL_VERSIONS:
         raise PackageError(
             "This package uses a newer World Hub protocol than this app understands."
         )
@@ -139,10 +190,17 @@ def load_package(root: Path, expected_app_type: str) -> PackageInfo:
         raise PackageError("The embedded application contract is not valid.")
     if contract.get("appType") != manifest["applicationType"]:
         raise PackageError("The embedded contract does not match the package's application type.")
-    if manifest["contract"].get("version") not in SUPPORTED_CONTRACT_VERSIONS:
-        raise PackageError("This package uses a contract version this app does not support.")
-    if contract.get("contractVersion") not in SUPPORTED_CONTRACT_VERSIONS:
+    if contract.get("contractVersion") not in SUPPORTED_CONTRACT_FORMAT_VERSIONS:
         raise PackageError("This package uses a contract format this app does not support.")
+    # The authored revision is recorded on the receipt, never gated on.
+    if not isinstance(manifest["contract"].get("id"), str) or not manifest["contract"]["id"]:
+        raise PackageError("The package manifest does not name its application contract.")
+    if not isinstance(manifest["contract"].get("version"), int):
+        raise PackageError("The package manifest has no application contract version.")
+    if protocol_version not in [v for v in (contract.get("supportedProtocolVersions") or [1])]:
+        raise PackageError(
+            "The embedded contract does not support this package's protocol version."
+        )
 
     checksums = _read_json(root, "checksums.json")
     if not isinstance(checksums, dict):
