@@ -7,17 +7,23 @@ and the UI renders a styled placeholder instead of crashing.
 
 import logging
 
-from paths import ASSETS_DIR
+import paths
 
 log = logging.getLogger(__name__)
 _missing_logged: set[str] = set()
+
+
+def _assets_dir():
+    # Read through the module rather than binding at import: the served
+    # assets directory is redirected in tests and by alternative launchers.
+    return paths.ASSETS_DIR
 
 
 def resolve_image(relative: str | None) -> str | None:
     """Return an Image src (relative to flet's assets_dir) or None."""
     if not relative:
         return None
-    if (ASSETS_DIR / relative).is_file():
+    if (_assets_dir() / relative).is_file():
         return f"/{relative}"
     if relative not in _missing_logged:
         _missing_logged.add(relative)
@@ -31,7 +37,7 @@ _IMAGE_EXTS = ("png", "jpg", "jpeg", "webp")
 def _resolve_any_ext(base: str) -> str | None:
     for ext in _IMAGE_EXTS:
         rel = f"{base}.{ext}"
-        if (ASSETS_DIR / rel).is_file():
+        if (_assets_dir() / rel).is_file():
             return f"/{rel}"
     return None
 
@@ -59,7 +65,7 @@ def resolve_sound(relative: str | None) -> str | None:
     """Return an Audio src (relative to flet's assets_dir) or None."""
     if not relative:
         return None
-    if (ASSETS_DIR / relative).is_file():
+    if (_assets_dir() / relative).is_file():
         return f"/{relative}"
     if relative not in _missing_logged:
         _missing_logged.add(relative)

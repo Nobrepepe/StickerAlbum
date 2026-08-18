@@ -52,13 +52,13 @@ PLAYER_FIELD_Y = 248.0
 PLAYER_PLATE_Y = 400.0
 
 HAND_Y = 468.0
-HAND_CARD_W = 92.0
-HAND_CARD_H = 123.0
+HAND_CARD_W = 96.0
+HAND_CARD_H = 96.0
 HAND_GAP = 10.0
 HAND_LEFT = 60.0
 
-STICKER_W = 64.0
-STICKER_H = 85.0
+STICKER_W = 72.0
+STICKER_H = 72.0
 
 # Lane column origins. Sudden death moves the single live lane to the middle
 # and leaves the opening lanes where they were, dimmed.

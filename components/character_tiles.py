@@ -2,16 +2,24 @@
 
 Both are meant to sit on white boards: the art's vignette edges blend into
 the board, and metadata floats on small dark signs so nothing covers the
-white-edge effect. Backgrounds come from the convention-named files
-portraits/<CHARACTER_ID>_tile.png and portraits/<CHARACTER_ID>_card.png,
-falling back to a theme gradient with the character's name.
+white-edge effect.
+
+Art comes from the installed World Hub publication when there is one — a
+production always wins over local files — and otherwise from the
+convention-named portraits/<CHARACTER_ID>_tile.png and
+portraits/<CHARACTER_ID>_card.png. With neither, a theme gradient carries
+the character's name.
 """
 
 from typing import Callable
 
 import flet as ft
 
-from components.assets import character_card_image, character_tile_image
+from components.assets import (
+    character_card_image,
+    character_tile_image,
+    resolve_image,
+)
 from components.theme import CARD_BG, DISPLAY_FONT, INK, META_FONT, SIGN_BG
 
 TILE_W = 252.0
@@ -23,6 +31,18 @@ _SIGN_SHADOW = ft.BoxShadow(
     blur_radius=4, color=ft.Colors.with_opacity(0.35, "#000000"),
     offset=ft.Offset(0, 1),
 )
+
+
+def tile_art(char) -> str | None:
+    """The character's 16:9 banner: World Hub first, then the local file."""
+    return (resolve_image(getattr(char, "tile_image", None))
+            or character_tile_image(char.id))
+
+
+def full_body_art(char) -> str | None:
+    """The character's 9:16 full body: World Hub first, then the local file."""
+    return (resolve_image(getattr(char, "full_body_image", None))
+            or character_card_image(char.id))
 
 
 def tile_sign(lines: list[ft.Control]) -> ft.Control:
@@ -52,7 +72,7 @@ def character_tile(
     on_click: Callable | None = None,
     width: float = TILE_W,
 ) -> ft.Control:
-    src = character_tile_image(char.id)
+    src = tile_art(char)
     return ft.Container(
         width=width,
         height=width * 9 / 16,
@@ -73,7 +93,7 @@ def character_card(
     sign_lines: list[ft.Control],
     width: float = CARD_W,
 ) -> ft.Control:
-    src = character_card_image(char.id)
+    src = full_body_art(char)
     layers: list[ft.Control] = []
     if not src:
         layers.append(ft.Container(

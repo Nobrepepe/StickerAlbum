@@ -177,3 +177,75 @@ def test_duplicate_sign_is_gold_only_when_a_foil_spare_exists(
     ]
     assert len(signs) == 1
     assert signs[0].bgcolor == "#f1dfa8"
+
+
+def test_sticker_art_is_square_everywhere_it_is_shown():
+    """Sticker artwork is authored 1:1, so every slot that renders it is
+    square — album, home sheet, pack reveal, Creator and the game board."""
+    from components.game_board import (
+        HAND_CARD_H, HAND_CARD_W, STICKER_H, STICKER_W,
+    )
+    from components.sticker_dialog import _ART_H, _ART_W
+    from components.sticker_slot import SLOT_H, SLOT_W
+    from views.album_view import (
+        CHAR_SLOT_H, CHAR_SLOT_W, OVER_SLOT_H, OVER_SLOT_W,
+    )
+    from views.creator_view import _TILE_H, _TILE_W
+    from views.home_view import _SLOT_H, _SLOT_W
+    from views.pack_result_view import CARD_ART_H, CARD_W
+
+    for width, height in [
+        (SLOT_W, SLOT_H),
+        (CHAR_SLOT_W, CHAR_SLOT_H),
+        (OVER_SLOT_W, OVER_SLOT_H),
+        (_SLOT_W, _SLOT_H),
+        (_TILE_W, _TILE_H),
+        (_ART_W, _ART_H),
+        (CARD_W - 10, CARD_ART_H),
+        (STICKER_W, STICKER_H),
+        (HAND_CARD_W, HAND_CARD_H),
+    ]:
+        assert width == height, (width, height)
+
+
+def test_the_game_board_still_fits_its_square_cards():
+    from components.game_board import (
+        BOARD_H, BOARD_W, FIELD_H, HAND_CARD_H, HAND_CARD_W, HAND_Y,
+        STICKER_H, hand_slot_x,
+    )
+
+    assert HAND_Y + HAND_CARD_H <= BOARD_H
+    assert STICKER_H < FIELD_H
+    assert hand_slot_x(6, 7) + HAND_CARD_W <= BOARD_W
+
+
+def test_character_art_prefers_the_hub_over_local_files(tmp_path, monkeypatch):
+    import paths as paths_module
+    from components.character_tiles import full_body_art, tile_art
+    from models.catalog import Character
+
+    monkeypatch.setattr(paths_module, "ASSETS_DIR", tmp_path)
+    portraits = tmp_path / "portraits"
+    portraits.mkdir()
+    (portraits / "C1_tile.png").write_bytes(b"local")
+    (portraits / "C1_card.png").write_bytes(b"local")
+    hub_dir = tmp_path / "worldhub"
+    hub_dir.mkdir()
+    (hub_dir / "tile.webp").write_bytes(b"hub")
+    (hub_dir / "body.webp").write_bytes(b"hub")
+
+    local_only = Character(id="C1", collection_id="X", name="One")
+    assert tile_art(local_only) == "/portraits/C1_tile.png"
+    assert full_body_art(local_only) == "/portraits/C1_card.png"
+
+    from_hub = Character(id="C1", collection_id="X", name="One",
+                         tile_image="worldhub/tile.webp",
+                         full_body_image="worldhub/body.webp")
+    assert tile_art(from_hub) == "/worldhub/tile.webp"
+    assert full_body_art(from_hub) == "/worldhub/body.webp"
+
+    # A Hub path that did not survive the copy still falls back rather than
+    # rendering a broken image.
+    missing = Character(id="C1", collection_id="X", name="One",
+                        tile_image="worldhub/gone.webp")
+    assert tile_art(missing) == "/portraits/C1_tile.png"

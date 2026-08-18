@@ -320,3 +320,100 @@ class TestContractEvolution:
         with pytest.raises(PackageError, match="contract format"):
             hub.activate(hub.stage_zip(broken))
         assert not hub.hub_mode()
+
+
+class TestCharacterArt:
+    """The contract asks for a 16:9 tile and a 9:16 full body per character,
+    and an installed production outranks any local file.
+
+    `character-art.zip` is the same publication republished against the
+    current contract: char_tile + char_full_body, no portrait.
+    """
+
+    def test_hub_tile_and_full_body_reach_the_catalog(self, hub_paths):
+        install("character-art.zip")
+        ctx = build_context()
+        character = ctx.characters.list_all()[0]
+
+        assert character.tile_image.endswith("-tile_16x9.webp")
+        assert character.full_body_image.endswith("-full_body_9x16.webp")
+        for relative in (character.tile_image, character.full_body_image):
+            assert (paths.ASSETS_DIR / relative).is_file(), relative
+
+    def test_sets_are_found_by_role_not_by_name(self, hub_paths):
+        staged = hub.stage_zip(FIXTURES / "character-art.zip")
+        try:
+            package = staged.package
+            assert package.set_for_role("character.tile") == "char_tile"
+            assert package.set_for_role("character.full_body") == "char_full_body"
+            assert package.set_for_role("character.collectible") == "stickers"
+            assert package.set_for_role("world.cover") == "collection_cover"
+            assert package.set_for_role("character.portrait") is None
+            # First match wins, so a fallback chain can be expressed in one call.
+            assert package.set_for_role("character.portrait", "character.tile") == "char_tile"
+            assert package.recipes_for("char_full_body") == [
+                "full_body_9x16", "thumbnail_square"
+            ]
+        finally:
+            staged.cleanup()
+
+    def test_an_older_publication_falls_back_to_its_portrait(self, hub_paths):
+        """Publications made before the tile/full-body split still show art."""
+        install("renamed-recipes.zip")
+        ctx = build_context()
+        character = ctx.characters.list_all()[0]
+
+        assert character.portrait_image.endswith("-portrait_3x4.webp")
+        assert character.tile_image == character.portrait_image
+        assert character.full_body_image == character.portrait_image
+
+    def test_the_hub_wins_over_a_local_file_of_the_same_name(self, hub_paths):
+        from components.character_tiles import full_body_art, tile_art
+
+        install("character-art.zip")
+        ctx = build_context()
+        character = ctx.characters.list_all()[0]
+
+        # Plant local convention files for the very same character.
+        portraits = paths.ASSETS_DIR / "portraits"
+        portraits.mkdir(parents=True, exist_ok=True)
+        (portraits / f"{character.id}_tile.png").write_bytes(b"local")
+        (portraits / f"{character.id}_card.png").write_bytes(b"local")
+
+        assert "worldhub/" in tile_art(character)
+        assert "worldhub/" in full_body_art(character)
+
+    def test_without_a_production_the_local_files_are_used(self, hub_paths):
+        from components.character_tiles import full_body_art, tile_art
+        from models.catalog import Character
+
+        portraits = paths.ASSETS_DIR / "portraits"
+        portraits.mkdir(parents=True, exist_ok=True)
+        (portraits / "TST_C01_tile.png").write_bytes(b"local")
+        (portraits / "TST_C01_card.png").write_bytes(b"local")
+        local = Character(id="TST_C01", collection_id="TST", name="Char 1")
+
+        assert tile_art(local) == "/portraits/TST_C01_tile.png"
+        assert full_body_art(local) == "/portraits/TST_C01_card.png"
+        assert tile_art(Character(id="NOPE", collection_id="TST", name="?")) is None
+
+    def test_the_shipped_contract_asks_for_the_art_the_app_renders(self):
+        contract = json.loads(
+            (Path(__file__).resolve().parent.parent / "worldhub"
+             / "application-contract.json").read_text()
+        )
+        sets = {
+            record["id"]: record
+            for selection in contract["entitySelections"]
+            for record in selection["assetSets"]
+        }
+        assert "char_portrait" not in sets
+        assert sets["char_tile"]["roles"] == ["character.tile"]
+        assert sets["char_tile"]["recipes"][0] == "tile_16x9"
+        assert sets["char_full_body"]["roles"] == ["character.full_body"]
+        assert sets["char_full_body"]["recipes"][0] == "full_body_9x16"
+        assert sets["stickers"]["recipes"][0] == "square"
+        # Every recipe the app actually renders is required of a publication.
+        assert set(contract["requiredRecipes"]) == {
+            "square", "thumbnail_square", "tile_16x9", "full_body_9x16",
+        }

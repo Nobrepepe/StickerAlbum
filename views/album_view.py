@@ -35,10 +35,10 @@ from components.theme import (
 
 SIDEBAR_W = 252
 
-# Slots share the artwork's 3:4 ratio. Focused character view goes big;
+# Slots are square, like the artwork. Focused character view goes big;
 # the overview shows the whole collection at a glance.
-CHAR_SLOT_W, CHAR_SLOT_H = 225.0, 300.0
-OVER_SLOT_W, OVER_SLOT_H = 150.0, 200.0
+CHAR_SLOT_W, CHAR_SLOT_H = 225.0, 225.0
+OVER_SLOT_W, OVER_SLOT_H = 150.0, 150.0
 
 _BOARD_BG = BOARD_BG
 

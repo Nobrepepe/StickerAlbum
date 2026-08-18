@@ -134,14 +134,24 @@
       "fields": [],
       "assetSets": [
         {
-          "id": "char_portrait",
-          "label": "Character portrait",
+          "id": "char_tile",
+          "label": "Character tile",
           "kinds": ["image"],
-          "roles": ["character.portrait"],
-          "recipes": ["portrait_3x4", "thumbnail_square"],
-          "min": 0,
+          "roles": ["character.tile"],
+          "recipes": ["tile_16x9", "thumbnail_square"],
+          "min": 1,
           "max": 1,
-          "hint": "Shown on the character's album page header."
+          "hint": "16:9 banner used on the home page and in the collection's character list."
+        },
+        {
+          "id": "char_full_body",
+          "label": "Character full body",
+          "kinds": ["image"],
+          "roles": ["character.full_body"],
+          "recipes": ["full_body_9x16", "thumbnail_square"],
+          "min": 1,
+          "max": 1,
+          "hint": "9:16 art shown for the favorite character and for the selected character in a collection."
         },
         {
           "id": "stickers",
@@ -191,5 +201,5 @@
     }
   ],
   "documents": { "mode": "none" },
-  "requiredRecipes": ["portrait_3x4", "thumbnail_square", "tile_16x9"]
+  "requiredRecipes": ["square", "thumbnail_square", "tile_16x9", "full_body_9x16"]
 }

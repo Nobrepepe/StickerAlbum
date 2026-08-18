@@ -77,26 +77,47 @@ class PackageInfo:
         out of the embedded contract means a rename over there needs no code
         change over here.
         """
-        return list(_declared_recipes(self.contract).get(set_id, ()))
+        declared = _declared_sets(self.contract).get(set_id)
+        return list(declared["recipes"]) if declared else []
+
+    def set_for_role(self, *roles: str) -> str | None:
+        """The asset set carrying one of these roles, first match wins.
+
+        The app asks for what art is *for* — a character tile, a full body —
+        rather than for a set id, so renaming a set in World Hub does not
+        strand the screen that renders it.
+        """
+        declared = _declared_sets(self.contract)
+        for role in roles:
+            for set_id, record in declared.items():
+                if role in record["roles"]:
+                    return set_id
+        return None
 
     def absolute(self, package_path: str) -> Path:
         return self.root / Path(*package_path.split("/"))
 
 
-def _declared_recipes(contract: dict) -> dict[str, tuple[str, ...]]:
-    """Map every asset set and assetRef field in a contract to its recipes.
+def _declared_sets(contract: dict) -> dict[str, dict]:
+    """Index every asset set and assetRef field in a contract by its id,
+    keeping the recipes and roles it declares.
 
     Covers the three places a contract can declare them: top-level asset
     sets, the asset sets hanging off an entity selection, and assetRef
     production fields (including the ones nested inside list fields).
     """
-    found: dict[str, tuple[str, ...]] = {}
+    found: dict[str, dict] = {}
 
     def remember(record: dict) -> None:
         set_id = record.get("id")
+        if not isinstance(set_id, str):
+            return
         recipes = record.get("recipes")
-        if isinstance(set_id, str) and isinstance(recipes, list):
-            found[set_id] = tuple(str(recipe) for recipe in recipes)
+        roles = record.get("roles")
+        found[set_id] = {
+            "recipes": tuple(str(r) for r in recipes) if isinstance(recipes, list) else (),
+            "roles": tuple(str(r) for r in roles) if isinstance(roles, list) else (),
+        }
 
     def walk_fields(fields) -> None:
         for field_record in fields or []:

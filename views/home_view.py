@@ -19,7 +19,7 @@ from components.theme import (
     META_FONT,
 )
 _GRID_TILE_W = 228.0
-_SLOT_W, _SLOT_H = 150.0, 200.0
+_SLOT_W, _SLOT_H = 150.0, 150.0
 
 
 def build_home(page: ft.Page, ctx, nav) -> ft.Control:

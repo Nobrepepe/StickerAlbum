@@ -15,7 +15,7 @@ from models.rarity import RARITY_LABELS
 from services.album_service import APPLIED, OWNED, AlbumService
 from services.errors import ApplyError, ViceError
 
-_ART_W, _ART_H = 276, 368
+_ART_W, _ART_H = 300, 300
 
 
 def _art_display(sticker: Sticker, foil: bool) -> ft.Control:

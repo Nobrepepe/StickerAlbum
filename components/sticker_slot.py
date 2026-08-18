@@ -20,9 +20,9 @@ from components.theme import CARD_BG, INK, META_FONT, TRACK_BG
 from models.catalog import Sticker
 from services.album_service import APPLIED, OWNED, AlbumService
 
-# Slots share the 3:4 ratio of the sticker artwork.
+# Slots are square: sticker artwork is authored 1:1.
 SLOT_W = 150.0
-SLOT_H = 200.0
+SLOT_H = 150.0
 
 def _sign(text: str, rarity: str | None = None, *, gold: bool = False,
           size: int = 9, max_width: float | None = None,

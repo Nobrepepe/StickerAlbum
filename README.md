@@ -172,6 +172,13 @@ installable side by side. The authoritative contract lives at
 - **Identity** — a sticker's stable id is `hub:<characterUuid>:<slot>`, so
   renames, art updates, and reordering characters never change ownership.
   Slot rarity keeps the album's fixed 3/3/2/1/1 pattern.
+- **Art** — stickers are square (`square`), a character brings a 16:9
+  `tile_16x9` for the home page and collection list and a 9:16
+  `full_body_9x16` for the favorite and the selected character, and a
+  collection brings a 16:9 `tile_16x9` cover. Recipe names are read from
+  each package's own embedded contract, so renaming one in World Hub needs
+  no code change here. An installed production always wins over the local
+  `assets/portraits/…` files, which remain the fallback for the Creator.
 - **Retirement** — owned stickers whose characters leave an update keep their
   last retained definition and media, marked retired; unowned ones simply
   leave the catalog. Rollback restores the prior publication's presentation.

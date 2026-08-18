@@ -24,6 +24,8 @@ class CharacterRepository:
                     name=str(r["name"]),
                     description=str(r.get("description", "")),
                     portrait_image=r.get("portrait_image"),
+                    tile_image=r.get("tile_image"),
+                    full_body_image=r.get("full_body_image"),
                 )
                 for r in raw
             ])

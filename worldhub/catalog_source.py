@@ -106,21 +106,36 @@ def _collection_records(package: PackageInfo, catalog: HubCatalog,
                 ],
             }
 
+    # Which set carries which art is looked up by role, so renaming a set in
+    # World Hub does not blank the screens that render it.
+    tile_set = package.set_for_role("character.tile")
+    body_set = package.set_for_role("character.full_body")
+    portrait_set = package.set_for_role("character.portrait")
+
     characters = selections.get("album_characters") or []
     for order, character_hub in enumerate(characters, start=1):
         if include_characters is not None and character_hub not in include_characters:
             continue
         entity = entities.get(character_hub, {})
         local_character_id = hub.character_identity(character_hub)
-        portrait_items = asset_sets.get(f"char_portrait:{character_hub}") or []
+
+        def art(set_id: str | None) -> str | None:
+            if not set_id:
+                return None
+            items = asset_sets.get(f"{set_id}:{character_hub}") or []
+            return _media(package, items[0]["assetId"] if items else None, set_id)
+
+        # A publication made against the older contract only has a portrait;
+        # use it for both until it is republished with tile and full body.
+        portrait = art(portrait_set)
         catalog.characters.append({
             "id": local_character_id,
             "collection_id": production_id,
             "name": entity.get("name", "Unknown"),
             "description": entity.get("summary", ""),
-            "portrait_image": _media(
-                package, portrait_items[0]["assetId"] if portrait_items else None,
-                "char_portrait"),
+            "portrait_image": portrait,
+            "tile_image": art(tile_set) or portrait,
+            "full_body_image": art(body_set) or portrait,
         })
         if retired:
             catalog.retired_character_ids.add(local_character_id)

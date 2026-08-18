@@ -19,6 +19,11 @@ class Character:
     name: str
     description: str = ""
     portrait_image: str | None = None
+    # Presentation art. World Hub fills these in; the legacy Creator leaves
+    # them empty and the convention-named files under assets/portraits/ are
+    # used instead.
+    tile_image: str | None = None       # 16:9 banner
+    full_body_image: str | None = None  # 9:16 full body
 
 
 @dataclass(frozen=True)

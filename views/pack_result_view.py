@@ -26,7 +26,9 @@ from models.money import format_money
 from models.results import PackOpenResult
 
 STAGE_W, STAGE_H = 600.0, 400.0
-CARD_W, CARD_H = 132.0, 176.0
+# Square artwork with a name/label strip under it.
+CARD_W, CARD_H = 132.0, 162.0
+CARD_ART_H = CARD_W - 10
 CARD_LEFT, CARD_TOP = 234.0, 205.0
 PACK_W, PACK_H = 260.0, 146.25
 PACK_LEFT, PACK_TOP = 170.0, 240.0
@@ -247,12 +249,12 @@ class _PackReveal(ft.Column):
         if item.style == "foil":
             labels.append(paper_label("FOIL", gold=True, size=7.5))
         art_layers: list[ft.Control] = [
-            sticker_art(item.sticker, CARD_W - 10, 136),
+            sticker_art(item.sticker, CARD_W - 10, CARD_ART_H),
         ]
         if item.style == "foil":
             mask = sticker_mask_image(item.sticker.id)
             if mask:
-                art_layers.append(FoilShimmer(mask, CARD_W - 10, 136))
+                art_layers.append(FoilShimmer(mask, CARD_W - 10, CARD_ART_H))
         return ft.Container(
             width=CARD_W,
             height=CARD_H,
@@ -265,7 +267,7 @@ class _PackReveal(ft.Column):
                                 offset=ft.Offset(0, 4)),
             content=ft.Stack(
                 [
-                    ft.Stack(art_layers, width=CARD_W - 10, height=136),
+                    ft.Stack(art_layers, width=CARD_W - 10, height=CARD_ART_H),
                     ft.Container(
                         content=ft.Column(
                             [

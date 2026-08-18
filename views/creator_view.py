@@ -41,9 +41,9 @@ _THEME_COLORS = {
 _CARD_BG = CARD_BG
 _BORDER = ft.border.all(1, CARD_BORDER)
 
-# Sticker slots share the artwork's 3:4 ratio, so imported art fills the tile
+# Sticker slots are square, like the artwork, so imported art fills the tile
 # without being cropped.
-_TILE_W, _TILE_H = 147.0, 196.0
+_TILE_W, _TILE_H = 147.0, 147.0
 _TILE_RADIUS = 0
 
 
