@@ -128,7 +128,7 @@ export function FoilShimmer({ image }: { image: string | null }): ReactNode {
   )
 }
 
-function themeGradient(seedText: string): string {
+export function themeGradient(seedText: string): string {
   let hash = 0
   for (const ch of seedText) hash = (hash * 31 + ch.charCodeAt(0)) | 0
   const hue = ((hash % 360) + 360) % 360

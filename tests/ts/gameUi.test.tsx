@@ -6,13 +6,18 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { GameMatchScreen } from '../../src/renderer/src/screens/GameMatchScreen'
+import {
+  GameMatchScreen,
+  boardToLaneDrop,
+  laneForBoardPoint,
+  projectStickerPosition
+} from '../../src/renderer/src/screens/GameMatchScreen'
 import { GameSetupScreen } from '../../src/renderer/src/screens/GameSetupScreen'
 import { useAppStore } from '../../src/renderer/src/store/appStore'
 import type { Bootstrap, CatalogSnapshot } from '@shared/ipc'
 import { newUserState } from '@shared/models/userState'
 import { RARITY_PATTERN } from '@shared/models/rarity'
-import type { MatchSetup } from '@shared/game/models'
+import type { MatchSetup, MatchState } from '@shared/game/models'
 
 function syntheticBootstrap(): Bootstrap {
   const catalog: CatalogSnapshot = {
@@ -97,18 +102,20 @@ describe('GameMatchScreen', () => {
     fireEvent.pointerDown(card, { clientX: 10, clientY: 10 })
     fireEvent.pointerUp(window, { clientX: 12, clientY: 11 })
 
-    // Click the left player field to place it (fields follow the plates).
-    const fields = [...container.querySelectorAll('div')].filter(
-      (el) => el.style.position === 'relative' && el.style.flex === '1 1 0%'
-    )
-    expect(fields.length).toBeGreaterThan(0)
-
-    // The player field for the left lane is registered via ref; find it by
-    // clicking every candidate until the board shows a stuck sticker.
-    for (const field of fields) {
-      fireEvent.click(field)
-      if (container.querySelector('[title*="strength"]')) break
-    }
+    // Click the stable board hook in the player's left half.
+    const board = container.querySelector<HTMLElement>('[data-board]')!
+    board.getBoundingClientRect = () => ({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 1000,
+      bottom: 600,
+      width: 1000,
+      height: 600,
+      toJSON: () => ({})
+    })
+    fireEvent.click(board, { clientX: 250, clientY: 450 })
 
     await waitFor(
       () => {
@@ -145,5 +152,35 @@ describe('GameMatchScreen', () => {
     fireEvent.click(screen.getByText('Match log'))
     const log = await screen.findByText(/seed 42 mode sandbox/)
     expect(log.textContent).toContain('deck shuffled')
+  })
+})
+
+describe('match board coordinates', () => {
+  it('selects only open player-side lanes and makes center fill sudden death', () => {
+    const opening = {
+      lanes: { left: { isOpen: true }, right: { isOpen: false } }
+    } as unknown as MatchState
+    expect(laneForBoardPoint(opening, 0.25, 0.8)).toBe('left')
+    expect(laneForBoardPoint(opening, 0.75, 0.8)).toBeNull()
+    expect(laneForBoardPoint(opening, 0.25, 0.4)).toBeNull()
+
+    const sudden = {
+      lanes: { center: { isOpen: true } }
+    } as unknown as MatchState
+    expect(laneForBoardPoint(sudden, 0.05, 0.8)).toBe('center')
+    expect(laneForBoardPoint(sudden, 0.95, 0.8)).toBe('center')
+  })
+
+  it('converts board drops back to lane-local values and projects them by owner', () => {
+    expect(boardToLaneDrop('left', 0.25, 0.765)).toEqual([0.5, 0.5])
+    expect(boardToLaneDrop('right', 0.75, 0.765)).toEqual([0.5, 0.5])
+    expect(boardToLaneDrop('center', 0.75, 0.765)).toEqual([0.75, 0.5])
+
+    const ai = projectStickerPosition('left', 'ai', 1, 1)
+    const player = projectStickerPosition('right', 'player', 0, 0)
+    expect(ai.x).toBe(0.5)
+    expect(ai.y).toBe(0.53)
+    expect(player.x).toBe(0.5)
+    expect(player.y).toBe(0.53)
   })
 })

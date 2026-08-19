@@ -85,7 +85,7 @@ export default function App(): ReactNode {
         ))}
       </nav>
 
-      <main className="page">
+      <main className={`page${screen.kind === 'match' ? ' page-bleed' : ''}`}>
         {!bootstrap.catalog && screen.kind !== 'settings' ? (
           <EmptyCatalog onSettings={() => navigate({ kind: 'settings' })} />
         ) : (
