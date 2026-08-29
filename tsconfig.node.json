@@ -12,9 +12,14 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "noEmit": true,
-    "paths": { "@shared/*": ["./src/shared/*"], "@main/*": ["./src/main/*"] }
+    "paths": {
+      "@shared/*": ["./src/shared/*"],
+      "@main/*": ["./src/main/*"],
+      "@worldhub-kit/*": ["./vendor/worldhub-kit/*"]
+    }
   },
   "include": [
+    "vendor/worldhub-kit/js/**/*",
     "src/main/**/*",
     "src/preload/**/*",
     "src/shared/**/*",

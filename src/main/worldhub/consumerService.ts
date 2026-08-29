@@ -27,13 +27,20 @@ import {
 } from 'node:fs'
 import { extname, join } from 'node:path'
 import {
-  extractZipSafely,
   loadPackage,
   PackageError,
   PackageInfo,
   readCurrentPointer,
   type JsonObject
-} from './packageReader'
+} from '@worldhub-kit/js/package-reader.mjs'
+import { extractZipSafely } from '@worldhub-kit/js/zip-reader.mjs'
+import vocabulary from '@worldhub-kit/vocabulary.json'
+
+/** What this build understands; a package from a newer vocabulary is refused. */
+const READER_OPTIONS = {
+  supportedVocabularyVersion: vocabulary.vocabularyVersion,
+  renamedFrom: vocabulary.renamedFrom
+}
 import { atomicWriteText } from '../storage/atomicJson'
 import type { UserStateRepository } from '../storage/userStateRepository'
 import { inventoryKey, splitInventoryKey } from '@shared/models/userState'
@@ -121,8 +128,8 @@ export class WorldHubConsumer {
   async stageZip(zipPath: string): Promise<StagedPackage> {
     const staging = mkdtempSync(join(this.tmpRoot(), 'worldhub-stage-'))
     try {
-      await extractZipSafely(zipPath, staging)
-      const package_ = loadPackage(staging, APP_TYPE)
+      extractZipSafely(zipPath, staging)
+      const package_ = loadPackage(staging, APP_TYPE, READER_OPTIONS)
       semanticValidation(package_)
       return new StagedPackage(package_, staging, 'zip', zipPath)
     } catch (error) {
@@ -143,7 +150,7 @@ export class WorldHubConsumer {
     const staging = mkdtempSync(join(this.tmpRoot(), 'worldhub-stage-'))
     try {
       cpSync(source, staging, { recursive: true })
-      const package_ = loadPackage(staging, APP_TYPE)
+      const package_ = loadPackage(staging, APP_TYPE, READER_OPTIONS)
       semanticValidation(package_)
       return new StagedPackage(package_, staging, 'folder', folder)
     } catch (error) {
@@ -377,7 +384,7 @@ export class WorldHubConsumer {
     const staging = mkdtempSync(join(this.tmpRoot(), 'worldhub-stage-'))
     try {
       cpSync(source, staging, { recursive: true })
-      const package_ = loadPackage(staging, APP_TYPE)
+      const package_ = loadPackage(staging, APP_TYPE, READER_OPTIONS)
       semanticValidation(package_)
       return this.activate(new StagedPackage(package_, staging, 'rollback', source))
     } catch (error) {

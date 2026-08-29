@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { slotRarity } from '@shared/models/rarity'
 import type { Character, Collection, Pack, Sticker } from '@shared/models/catalog'
-import type { PackageInfo, JsonObject } from './packageReader'
+import type { PackageInfo, JsonObject } from '@worldhub-kit/js/package-reader.mjs'
 import { characterIdentity, stickerIdentity, type WorldHubConsumer } from './consumerService'
 
 export interface HubCatalog {

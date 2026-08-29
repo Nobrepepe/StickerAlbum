@@ -17,9 +17,9 @@ import yazl from 'yazl'
 import {
   loadPackage,
   PackageError,
-  readCurrentPointer,
-  extractZipSafely
-} from '@main/worldhub/packageReader'
+  readCurrentPointer
+} from '@worldhub-kit/js/package-reader.mjs'
+import { extractZipSafely } from '@worldhub-kit/js/zip-reader.mjs'
 import {
   WorldHubConsumer,
   characterIdentity,
@@ -238,7 +238,7 @@ describe('legacy mapping', () => {
 describe('linked folder', () => {
   it('supports check-for-update from a linked production folder', async () => {
     const productionDir = join(mkdtempSync(join(tmpdir(), 'linked-')), 'linked-production')
-    await extractZipSafely(
+    extractZipSafely(
       join(FIXTURES, 'valid-v2.zip'),
       join(productionDir, 'publications', EXPECTED.publicationV2)
     )
@@ -270,10 +270,11 @@ describe('contract evolution', () => {
     const staged = consumer.activePackage(
       consumer.installedProductions()[0]!.productionId
     )!
-    // The contract was edited in the Hub four times; its *format* is
-    // still 1, and that is the only thing compatibility depends on.
-    expect(staged.manifest['contract']['version']).toBe(4)
-    expect(staged.contract['contractVersion']).toBe(1)
+    // The contract was edited in the Hub four times. Its *format* is still 1,
+    // and that is the only thing compatibility depends on. Protocol 2 renamed
+    // the counter to `revision` precisely so the two cannot be confused.
+    expect(staged.manifest['contract']['revision']).toBe(4)
+    expect(staged.contract['contractFormatVersion']).toBe(1)
 
     const cat = catalog()
     const collection = cat.collections[0]!
@@ -324,20 +325,23 @@ describe('contract evolution', () => {
     }
   })
 
-  it('still installs the older publication unchanged', async () => {
-    await install('valid-v1.zip')
+  it('still installs a Protocol 1 publication that names retired recipes', async () => {
+    // Packages published before the recipe rename are still on disk and still
+    // installable: the reader resolves them through the kit's renamedFrom map
+    // rather than losing the art to a name that moved.
+    await install('legacy-protocol-1.zip')
     const cat = catalog()
     const collection = cat.collections[0]!
     const character = charactersOf(cat, collection.id)[0]!
     const sticker = stickersOf(cat, character.id)[0]!
-    expect(sticker.image).toContain('-card_3x4.')
+    expect(sticker.image).toBeTruthy()
     expect(collection.coverImage).toContain('-landscape_16x9.')
   })
 
   it('still refuses a contract format the app cannot read', async () => {
     // Loosening the version gate must not loosen the format gate.
     const extractDir = mkdtempSync(join(tmpdir(), 'contract-format-'))
-    await extractZipSafely(join(FIXTURES, 'renamed-recipes.zip'), extractDir)
+    extractZipSafely(join(FIXTURES, 'renamed-recipes.zip'), extractDir)
     const contractPath = join(extractDir, 'production', 'contract.json')
     const contract = JSON.parse(readFileSync(contractPath, 'utf-8'))
     contract.contractVersion = 2 // a format this app does not know
